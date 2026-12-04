@@ -78,6 +78,40 @@ else:
         f"max label ({labels.max()}) must equal the object count ({present.size})"
     )
 
+if name == "reference_segmentation":
+    expected = isp_fixtures.build_labels()
+
+    def run_on(store_name, **store_kwargs):
+        path = work / store_name
+        isp_fixtures.make_spatialdata_zarr(path, **store_kwargs)
+        out = work / f"{store_name}.npy"
+        result = subprocess.run(
+            [meta["executable"], "--input_zarr", str(path), "--labels_key", "fixture_cell",
+             "--output_labels", str(out)],
+            capture_output=True,
+            text=True,
+        )
+        return result, out
+
+    print(">> Accepting image and labels that share a translation", flush=True)
+    # a crop that keeps its place in the slide: offset, but still aligned
+    result, out = run_on("shared_offset.zarr", shared_offset=(100.0, 40.0))
+    assert result.returncode == 0, result.stderr
+    assert np.array_equal(np.load(out), expected), "a shared translation must not change the mask"
+
+    print(">> Reading the full-resolution level of a multiscale store", flush=True)
+    result, out = run_on("multiscale.zarr", multiscale=True)
+    assert result.returncode == 0, result.stderr
+    assert np.array_equal(np.load(out), expected), "multiscale labels must be read at full resolution"
+
+    print(">> Refusing labels that are translated against the image", flush=True)
+    # Same shape, different tissue: aggregation would measure the wrong cells
+    # without any error, so this has to fail here.
+    result, out = run_on("misaligned.zarr", labels_offset=(7.0, 0.0))
+    assert result.returncode != 0, "labels offset from the image must be refused, not silently used"
+    assert "same pixel grid" in result.stderr, result.stderr[-2000:]
+    assert not out.exists(), "no mask may be written for a misaligned store"
+
 print(f">> Rejecting an invalid --threshold_method", flush=True)
 if name != "reference_segmentation":
     bad = subprocess.run(

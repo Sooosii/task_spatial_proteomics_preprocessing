@@ -119,6 +119,11 @@ workflow run_wf {
           if (state.labels_key) {
             args.labels_key = state.labels_key
           }
+          // the image whose pixel grid the labels are checked against; the
+          // same one image correction read, so aggregation lines them up
+          if (state.image_key) {
+            args.image_key = state.image_key
+          }
         } else {
           args.input_image = state.output_image
         }

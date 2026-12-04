@@ -27,8 +27,7 @@ engines:
   - type: python
     pypi:
     - sprotmetrics==0.1.0
-    - anndata>=0.10.0
-    - zarr<3.0.0
+    - "anndata>=0.12.0,<0.13"
 - type: native
 runners:
 - type: executable

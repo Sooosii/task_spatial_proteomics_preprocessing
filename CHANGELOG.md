@@ -103,6 +103,53 @@ carried across.
   train/test/solution split, which was left over from the OpenProblems task
   template and referred to files this task has never produced.
 
+### SpatialData 0.8 and zarr 3
+
+* The task moves from spatialdata 0.5.0 / zarr 2 to **spatialdata 0.8.0 /
+  zarr 3**. 0.5.0 was the last zarr-2 release and capped dask at 2024.11.2;
+  every SpatialData DB store is written by 0.8.0. 0.8.0 still reads this
+  task's existing zarr-2 stores (with a warning), so no dataset has to be
+  re-converted.
+* The pin lives in one place, `src/base/setup_spatialdata_partial.yaml`,
+  merged into the four components that open a store. It is exact rather than
+  `>=`, as in task_ist_preprocessing, where an unpinned spatialdata silently
+  rebuilt onto 0.8.0 and its `bounding_box` query transposed and dropped
+  transformed points.
+* The twelve components that only read h5ad no longer pin zarr at all. They pin
+  `anndata>=0.12.0,<0.13` instead: anndata 0.13 needs zarr >= 3.1, so the old
+  `zarr<3` pin was what held anndata at 0.12, and dropping it alone would have
+  upgraded anndata as a side effect. `setuptools<81` is gone; spatialdata 0.8
+  no longer imports `pkg_resources`.
+* Store reading goes through `src/utils/spatialdata_io.py`. It reads axes by
+  dim name (the old `_ensure_cyx` guessed the channel axis from array sizes),
+  reads the full-resolution level of multiscale elements (`np.asarray` on a
+  pyramid raises), and records each element's pixel grid.
+* `reference_segmentation` refuses labels that are not on the image's pixel
+  grid. Equal shape is not enough: a translated or rescaled mask has the same
+  shape, and aggregation would measure the wrong cells without any error. It
+  takes a new `--image_key`, passed through by the workflow.
+* Tests cover a translated store (accepted), a multiscale store (read at full
+  resolution, identical to single-scale), and labels translated against the
+  image (refused). 21/21 components pass under spatialdata 0.8.0.
+* Verified end to end against the zarr-2 code on exemplar-001 (902 values) and
+  MIBI TONIC (984 values): no value appears, disappears or changes NaN status,
+  and every difference is rounding: at most 2.4e-7 relative, in float32
+  `median_signal_to_background_ratio`, and about 1e-14 in the float64
+  covariate metrics.
+
+### SpatialData DB conversion
+
+* `scripts/create_resources/sddb/sddb_to_dataset.py` converts a SpatialData DB
+  store in one step; the two-environment split existed only because the task
+  could not read zarr 3. Crops slice image and labels at the same window and
+  keep that window as a `Translation`, never using `bounding_box`.
+* Every written store is read back and its label centroids compared with the
+  original authors' per-cell coordinates. On MIBI TONIC: 2002/2002 cells
+  matched, median offset 0.001 px. A crop that loses its offset (932 px) and
+  transposed labels (211 px) are both refused.
+* The re-converted MIBI crop gives bit-identical benchmark results to the
+  earlier two-stage conversion.
+
 ### Score file
 
 * Metric components write `uns['metric_tasks' | 'metric_directions' |
