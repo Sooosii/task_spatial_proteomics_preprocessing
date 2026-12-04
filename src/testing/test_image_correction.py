@@ -84,4 +84,29 @@ assert np.allclose(per_channel_max, 1.0, atol=1e-5), (
     f"--rescale_max should leave every channel at max 1, got {per_channel_max}"
 )
 
+print(">> Reading the full-resolution level of a multiscale store", flush=True)
+# Every SpatialData DB store is a pyramid; np.asarray on one raises, and reading
+# a coarser level would silently change every downstream number.
+multi_zarr = work / "multiscale.zarr"
+isp_fixtures.make_spatialdata_zarr(multi_zarr, multiscale=True)
+multi_image = work / "multiscale.npy"
+subprocess.run(
+    [
+        meta["executable"],
+        "--input_zarr", str(multi_zarr),
+        "--image_key", "fixture_image",
+        "--output_image", str(multi_image),
+        "--output_markers", str(work / "multiscale_markers.json"),
+    ],
+    check=True,
+)
+assert np.array_equal(np.load(multi_image), img), (
+    "a multiscale store must give exactly the single-scale result: full resolution, same axes"
+)
+
+print(">> Checking the pixel grid is recorded", flush=True)
+grid = markers["grid"]
+assert grid["shape_yx"] == list(isp_fixtures.IMAGE_SHAPE[1:]), grid
+assert np.allclose(grid["affine_xy"], np.eye(3)), grid
+
 print(">> All checks passed", flush=True)

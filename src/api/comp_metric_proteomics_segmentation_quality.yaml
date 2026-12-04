@@ -36,7 +36,18 @@ arguments:
     direction: input
     required: false
     default: null
-    description: "Comma-separated nuclear/DNA marker names. If null, marker names matching DNA, DAPI or Hoechst are auto-detected."
+    description: |
+      Comma-separated nuclear/DNA marker names. If null, marker names matching
+      DNA, DAPI or Hoechst are auto-detected.
+
+      Three metrics read this and they do not want the same thing.
+      `dapi_positive_ratio` needs only a nuclear stain, but
+      `replicate_correlation` and `median_replicate_cv` ask whether the same
+      nuclei measured twice agree, so they need *replicates of one target* —
+      DAPI restained across imaging cycles, for example. Passing two different
+      nuclear antigens makes those two metrics report chromatin biology instead
+      of segmentation quality. Leave unset on a panel with no repeated nuclear
+      stain; the replicate metrics then report NaN, which is the honest answer.
   - name: "--exclusive_pairs"
     type: string
     direction: input

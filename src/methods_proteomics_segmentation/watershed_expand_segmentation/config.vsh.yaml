@@ -21,7 +21,6 @@ engines:
           - "numpy"
           - "scipy"
           - "scikit-image"
-          - "zarr<3.0.0"
   - type: native
 
 runners:

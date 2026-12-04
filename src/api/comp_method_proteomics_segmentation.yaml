@@ -25,6 +25,17 @@ arguments:
     required: false
     default: null
     description: "SpatialData labels key to use for reference segmentation. If null, the first labels element is used."
+  - name: "--image_key"
+    type: string
+    direction: input
+    required: false
+    default: null
+    description: |
+      SpatialData image element whose pixel grid the reference labels must
+      match. If null, the first image, which is the same rule image correction
+      uses. Only reference_segmentation reads it: it refuses labels whose
+      shape or transform differ from the image's, because aggregation combines
+      the two pixel-by-pixel.
   - name: "--nuclei_channel"
     type: integer
     direction: input

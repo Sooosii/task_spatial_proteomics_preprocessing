@@ -6,10 +6,12 @@ same computation the summaries reduce.
 """
 
 import argparse
+import sys
 
 import anndata as ad
 import numpy as np
 import sprotmetrics as spm
+
 
 QC_COLUMN = "passed_QC"
 
@@ -32,8 +34,7 @@ def run(par: dict):
     marker_table = spm.marker_table(adata, **shared)
 
     uns = {
-        "metric_ids": np.array(list(scores), dtype=object),
-        "metric_values": np.array(list(scores.values()), dtype=float),
+        **score_uns(scores),
         "metric_group": "marker_distribution",
         "evaluated_layer": layer,
         "zero_threshold": zero_threshold,
@@ -60,8 +61,14 @@ par = {
     "high_quantile": 0.99,
     "output": "metrics_marker_distribution.h5ad",
 }
-meta = {"name": "marker_distribution"}
+meta = {"name": "marker_distribution", "resources_dir": "src/utils"}
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because `meta` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from metric_annotations import score_uns  # noqa: E402
 
 
 def main():

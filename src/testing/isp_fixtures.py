@@ -164,21 +164,50 @@ def make_cell_by_protein(
     return adata
 
 
-def make_spatialdata_zarr(path, seed: int = 0):
-    """Write a minimal SpatialData store with one image and one labels element."""
+def make_spatialdata_zarr(path, seed: int = 0, *, shared_offset=None, labels_offset=None, multiscale=False):
+    """Write a minimal SpatialData store with one image and one labels element.
+
+    The keyword arguments build the stores a reader must handle correctly
+    rather than merely survive:
+
+    - ``shared_offset=(dx, dy)``: image and labels both translated by the same
+      amount, as a crop that keeps its place in the slide is. Still aligned.
+    - ``labels_offset=(dx, dy)``: only the labels translated. Same shape as the
+      image, different tissue -- the store must be refused, because nothing
+      downstream would notice.
+    - ``multiscale=True``: both written as a 2-level pyramid, the way every
+      SpatialData DB store is, so readers get a ``DataTree`` instead of an array.
+    """
     import spatialdata as sd
     from spatialdata.models import Image2DModel, Labels2DModel
+    from spatialdata.transformations import Identity, Translation
+
+    def offset(xy):
+        return Identity() if xy is None else Translation(list(xy), axes=("x", "y"))
 
     img = build_image(seed=seed)
     labels = build_labels()
+    scale_factors = [2] if multiscale else None
+    labels_xy = labels_offset if labels_offset is not None else shared_offset
 
     sdata = sd.SpatialData(
         images={
             "fixture_image": Image2DModel.parse(
-                img, dims=("c", "y", "x"), c_coords=list(MARKERS)
+                img,
+                dims=("c", "y", "x"),
+                c_coords=list(MARKERS),
+                scale_factors=scale_factors,
+                transformations={"global": offset(shared_offset)},
             )
         },
-        labels={"fixture_cell": Labels2DModel.parse(labels, dims=("y", "x"))},
+        labels={
+            "fixture_cell": Labels2DModel.parse(
+                labels,
+                dims=("y", "x"),
+                scale_factors=scale_factors,
+                transformations={"global": offset(labels_xy)},
+            )
+        },
     )
     sdata.write(path)
     return sdata
