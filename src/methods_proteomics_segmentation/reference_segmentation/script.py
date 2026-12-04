@@ -1,45 +1,12 @@
 import json
+import sys
 
 import numpy as np
 import spatialdata as sd
 
 
-def _to_numpy(x):
-    if hasattr(x, "data"):
-        x = x.data
-    if hasattr(x, "compute"):
-        x = x.compute()
-    return np.asarray(x)
-
-
-def _as_2d_labels(label_obj) -> np.ndarray:
-    arr = _to_numpy(label_obj)
-    dims = list(getattr(label_obj, "dims", []))
-
-    if dims and len(dims) == arr.ndim and "y" in dims and "x" in dims:
-        y_axis = dims.index("y")
-        x_axis = dims.index("x")
-        index = [0] * arr.ndim
-        index[y_axis] = slice(None)
-        index[x_axis] = slice(None)
-        arr = arr[tuple(index)]
-    else:
-        arr = np.squeeze(arr)
-        if arr.ndim == 3 and arr.shape[0] == 1:
-            arr = arr[0]
-        elif arr.ndim == 3 and arr.shape[-1] == 1:
-            arr = arr[..., 0]
-
-    arr = np.squeeze(arr)
-    if arr.ndim != 2:
-        raise ValueError(f"Expected a 2D label image after squeezing/indexing, got shape {arr.shape}.")
-
-    return arr.astype(np.int32, copy=False)
-
-
 def run(par: dict):
     input_zarr = par.get("input_zarr")
-    labels_key = par.get("labels_key", None)
     output_labels = par["output_labels"]
     output_metadata = par.get("output_metadata")
 
@@ -47,23 +14,16 @@ def run(par: dict):
         raise ValueError("reference_segmentation requires --input_zarr.")
 
     sdata = sd.read_zarr(input_zarr)
+    labels, labels_key, labels_grid = read_labels(sdata, par.get("labels_key"))
 
-    if not hasattr(sdata, "labels") or len(sdata.labels) == 0:
-        raise ValueError("No labels elements found in the SpatialData object.")
+    # Downstream, these labels are combined pixel-by-pixel with the image that
+    # image correction read from this same store. Same shape is not enough --
+    # a translated or rescaled mask has the same shape and measures the wrong
+    # cells -- so the two transforms must agree as well.
+    image_key = pick_key(sdata.images, par.get("image_key"), "image")
+    image_grid = grid(sdata.images[image_key])
+    assert_same_grid(image_grid, labels_grid, image_key=image_key, labels_key=labels_key)
 
-    if labels_key is None or str(labels_key).strip() in {"", "null", "None"}:
-        labels_key = list(sdata.labels.keys())[0]
-
-    if labels_key not in sdata.labels:
-        available = list(sdata.labels.keys())
-        raise KeyError(f"labels_key='{labels_key}' not found. Available labels keys: {available}")
-
-    labels = _as_2d_labels(sdata.labels[labels_key])
-
-    if labels.min() < 0:
-        raise ValueError("Reference labels contain negative label values, which are not supported.")
-
-    labels = labels.astype(np.int32, copy=False)
     np.save(output_labels, labels)
 
     if output_metadata:
@@ -77,10 +37,12 @@ def run(par: dict):
                     "method": "reference_segmentation",
                     "input_zarr": str(input_zarr),
                     "labels_key": str(labels_key),
+                    "image_key": str(image_key),
                     "n_objects": n_objects,
-                    "max_label": int(labels.max()),
+                    "max_label": int(labels.max()) if labels.size else 0,
                     "relabeled": False,
                     "labels_shape": list(labels.shape),
+                    "grid": labels_grid.to_json(),
                 },
                 f,
                 indent=2,
@@ -91,11 +53,18 @@ def run(par: dict):
 par = {
     "input_zarr": "data.zarr",
     "labels_key": None,
+    "image_key": None,
     "output_labels": "segmentation_labels.npy",
     "output_metadata": None,
 }
-meta = {"name": "reference_segmentation"}
+meta = {"name": "reference_segmentation", "resources_dir": "src/utils"}
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because `meta` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from spatialdata_io import assert_same_grid, grid, pick_key, read_labels  # noqa: E402
 
 if __name__ == "__main__":
     run(par)

@@ -101,6 +101,11 @@ workflow run_wf {
   segm_methods = [
     basic_threshold_segmentation,
     watershed_expand_segmentation,
+    watershed_txsim_segmentation,
+    binning_segmentation,
+    cellpose_segmentation,
+    cellposev4_segmentation,
+    stardist_segmentation,
     reference_segmentation
   ]
 
@@ -119,8 +124,21 @@ workflow run_wf {
           if (state.labels_key) {
             args.labels_key = state.labels_key
           }
+          // the image whose pixel grid the labels are checked against; the
+          // same one image correction read, so aggregation lines them up
+          if (state.image_key) {
+            args.image_key = state.image_key
+          }
         } else {
           args.input_image = state.output_image
+          // marker names let methods pick channels by name, not index
+          args.input_markers = state.output_markers
+          if (state.segmentation_nuclear_markers) {
+            args.nuclear_markers = state.segmentation_nuclear_markers
+          }
+          if (state.membrane_markers) {
+            args.membrane_markers = state.membrane_markers
+          }
         }
         args + state.current_method_args
       },
@@ -292,6 +310,8 @@ workflow run_wf {
         def metric_step = state.steps.find { it.type == "metric" }
         def norm_step = method_steps.find { it.type == "normalization" }
 
+        def varied = method_steps.find { isNonDefault(it, state.default_methods ?: []) }
+
         [
           dataset_id: state.orig_id,
           // the whole chain, since no single component owns the result
@@ -299,9 +319,20 @@ workflow run_wf {
           method_ids: method_steps.collect { it.component_id },
           normalization_id: norm_step?.component_variant,
           metric_component: metric_step?.component_id,
+          // The step this chain varies against the baseline, and so the axis
+          // its numbers are evidence about. Every chain carries every metric
+          // id, but a metric only ranks methods on the axis it scores, so a
+          // comparison is `varied_step` matched against `metric_tasks`.
+          varied_step: varied?.type ?: "baseline",
+          varied_component: varied?.component_variant,
           steps: state.steps,
           metric_ids: state.score_uns['metric_ids'],
-          metric_values: state.score_uns['metric_values']
+          metric_values: state.score_uns['metric_values'],
+          // written by src/utils/metric_annotations.py from the sprotmetrics
+          // registry; parallel to metric_ids
+          metric_tasks: state.score_uns['metric_tasks'],
+          metric_directions: state.score_uns['metric_directions'],
+          metric_strengths: state.score_uns['metric_strengths']
         ]
       }
 
@@ -375,6 +406,20 @@ def removeKeys(map, keys) {
 }
 
 /**
+ * Does this step differ from the baseline named by `--default_methods`?
+ *
+ * True when the component is not one of the defaults, or when a parameter
+ * sweep gave it a variant name. `expandChannelWithParameterSets` uses this to
+ * keep every chain within one step of the baseline; the score record uses it
+ * to name which step that is. Both must agree, hence the one definition.
+ */
+def isNonDefault(step, default_methods) {
+  step.component_id != null &&
+  (!(step.component_id in default_methods) ||
+   (step.component_variant != null && step.component_id != step.component_variant))
+}
+
+/**
  * Append one preprocessing step to the state's provenance and clear the
  * per-run method selection, so the next step starts from a clean state.
  */
@@ -423,11 +468,7 @@ def expandChannelWithParameterSets(methods, method_type, selected_methods_key) {
           }
 
           // does the state already differ from the baseline?
-          def has_non_default = state.steps.any { step ->
-            step.component_id != null &&
-            (!(step.component_id in default_methods) ||
-             (step.component_variant != null && step.component_id != step.component_variant))
-          }
+          def has_non_default = state.steps.any { isNonDefault(it, default_methods) }
 
           def is_non_default_method = !(comp_name in default_methods)
           if (has_non_default && is_non_default_method) {

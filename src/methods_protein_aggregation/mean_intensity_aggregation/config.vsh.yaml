@@ -22,7 +22,7 @@ engines:
         pypi:
           - numpy
           - pandas
-          - anndata
+          - "anndata>=0.12.0,<0.13"
           - scikit-image
 
   - type: native

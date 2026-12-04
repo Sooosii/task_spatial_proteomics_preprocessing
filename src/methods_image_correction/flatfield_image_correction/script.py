@@ -1,42 +1,9 @@
 import json
+import sys
+
 import numpy as np
 import spatialdata as sd
 from scipy.ndimage import gaussian_filter
-
-
-def _pick_first_key(mapping, label: str):
-    keys = list(mapping.keys())
-    if not keys:
-        raise ValueError(f"No {label} found in SpatialData.")
-    return keys[0]
-
-
-def _to_numpy(obj):
-    return np.asarray(obj)
-
-
-def _ensure_cyx(img_np: np.ndarray) -> np.ndarray:
-    if img_np.ndim == 2:
-        return img_np[None, :, :]
-
-    if img_np.ndim == 3:
-        s0, s1, s2 = img_np.shape
-        if s0 <= 256 and s1 > 16 and s2 > 16:
-            return img_np
-        if s2 <= 256 and s0 > 16 and s1 > 16:
-            return np.moveaxis(img_np, -1, 0)
-
-    raise ValueError(f"Unsupported or ambiguous image shape: {img_np.shape}")
-
-
-def _get_channel_names(image_obj, n_ch: int):
-    for coord_name in ["c", "channel", "channels", "marker", "markers"]:
-        coords = getattr(image_obj, "coords", None)
-        if coords is not None and coord_name in coords:
-            vals = coords[coord_name].values
-            if len(vals) == n_ch:
-                return [str(v) for v in vals]
-    return [f"marker_{i}" for i in range(n_ch)]
 
 
 def _as_bool(x) -> bool:
@@ -102,13 +69,8 @@ def run(par: dict):
     output_markers = par["output_markers"]
 
     sdata = sd.read_zarr(input_zarr)
-
-    if image_key in [None, "null", ""]:
-        image_key = _pick_first_key(sdata.images, "images")
-
-    img_obj = sdata.images[image_key]
-    img_np = _ensure_cyx(_to_numpy(img_obj)).astype(np.float32)
-    markers = _get_channel_names(img_obj, img_np.shape[0])
+    # by dim name, full resolution, transform recorded: see src/utils/spatialdata_io.py
+    img_np, markers, image_key, image_grid = read_image(sdata, image_key)
 
     corrected = np.empty_like(img_np, dtype=np.float32)
 
@@ -135,6 +97,7 @@ def run(par: dict):
                 "method": "flatfield_image_correction",
                 "image_key": image_key,
                 "markers": markers,
+                "grid": image_grid.to_json(),
                 "background_percentile": background_percentile,
                 "flatfield_sigma": flatfield_sigma,
                 "flatfield_mode": flatfield_mode,
@@ -156,8 +119,14 @@ par = {
     "output_image": "corrected_image.npy",
     "output_markers": "markers.json",
 }
-meta = {"name": "flatfield_image_correction"}
+meta = {"name": "flatfield_image_correction", "resources_dir": "src/utils"}
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because `meta` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from spatialdata_io import read_image  # noqa: E402
 
 if __name__ == "__main__":
     run(par)

@@ -16,6 +16,50 @@ carried across.
 * Six metric families in `metrics_proteomics`, wrapping
   [`sprotmetrics`](https://github.com/theislab/sprotmetrics) `0.1.0`.
 
+### Segmentation methods ported from task_ist_preprocessing
+
+* Five segmentation components adapted from
+  `openproblems-bio/task_ist_preprocessing`: `cellpose_segmentation`
+  (Cellpose 3: cyto, cyto2, cyto3 or nuclei), `cellposev4_segmentation`
+  (Cellpose-SAM), `stardist_segmentation`, `watershed_txsim_segmentation`
+  and `binning_segmentation`. The algorithms and default hyperparameters are
+  kept. I/O is rewritten to this task's `.npy` contract (gapless int32
+  labels and a metadata JSON). The txsim watershed and binning logic is
+  inlined, so these components no longer depend on txsim, squidpy or
+  rasterio. Integer-valued images (stored as float32 by image correction)
+  are cast back to uint16 and take txsim's exact code path. Against
+  `txsim.preprocessing.segment_watershed` with scikit-image 0.26 the masks
+  were pixel-identical on 6 synthetic images × 6 option sets (IST defaults,
+  equalize_hist, median blur, global Otsu, bg factor 0.9, compact
+  watershed). Genuinely float images are scaled to [0, 1] first, which can
+  shift a few boundary pixels. `custom_segmentation` was not ported because
+  `reference_segmentation` already covers it.
+* The deep-learning components carry the same GPU directive labels as in
+  IST (`gpuhighmem` for both Cellpose components, `gpu` for StarDist). As in
+  IST, these labels are not defined in `_viash.yaml`'s `config_mods`, so the
+  Nextflow profile has to map them to GPU resources. StarDist and Cellpose
+  weights are downloaded into the images at build time.
+* `remove_small_objects` / `remove_small_holes` calls go through a
+  version-agnostic helper. It uses `max_size` where scikit-image provides it
+  (0.26+, where `min_size` / `area_threshold` are deprecated), with the same
+  numeric value, which gives the same masks without the warning. Outputs of
+  `basic_threshold_segmentation` and `watershed_expand_segmentation` were
+  checked to be unchanged.
+* Segmentation methods can select channels by marker name.
+  `--input_markers` (the image-correction sidecar) together with
+  `--nuclear_markers` and `--membrane_markers` replaces the IST components'
+  hard-coded `image[0]`. Several names are percentile-scaled and
+  max-projected. `--nuclei_channel` remains the fallback. Both Cellpose
+  components run in two-channel [membrane, nuclear] mode when membrane
+  markers are given.
+* The segmentation API now carries only the arguments every method
+  understands. The threshold and watershed arguments moved into
+  `basic_threshold_segmentation` and `watershed_expand_segmentation`, whose
+  behaviour is unchanged.
+* `run_benchmark` runs all seven image-derived segmenters by default. It
+  forwards the marker sidecar to segmentation and takes new
+  `--segmentation_nuclear_markers` and `--membrane_markers` arguments.
+
 ### New methods
 
 * `methods_proteomics_normalization/clr_normalization`: per-cell centred
@@ -109,6 +153,65 @@ carried across.
 * `scripts/run_benchmark/*.sh` run this task rather than the template's
   train/test/solution split, which was left over from the OpenProblems task
   template and referred to files this task has never produced.
+
+### SpatialData 0.8 and zarr 3
+
+* The task moves from spatialdata 0.5.0 / zarr 2 to **spatialdata 0.8.0 /
+  zarr 3**. 0.5.0 was the last zarr-2 release and capped dask at 2024.11.2;
+  every SpatialData DB store is written by 0.8.0. 0.8.0 still reads this
+  task's existing zarr-2 stores (with a warning), so no dataset has to be
+  re-converted.
+* The pin lives in one place, `src/base/setup_spatialdata_partial.yaml`,
+  merged into the four components that open a store. It is exact rather than
+  `>=`, as in task_ist_preprocessing, where an unpinned spatialdata silently
+  rebuilt onto 0.8.0 and its `bounding_box` query transposed and dropped
+  transformed points.
+* The twelve components that only read h5ad no longer pin zarr at all. They pin
+  `anndata>=0.12.0,<0.13` instead: anndata 0.13 needs zarr >= 3.1, so the old
+  `zarr<3` pin was what held anndata at 0.12, and dropping it alone would have
+  upgraded anndata as a side effect. `setuptools<81` is gone; spatialdata 0.8
+  no longer imports `pkg_resources`.
+* Store reading goes through `src/utils/spatialdata_io.py`. It reads axes by
+  dim name (the old `_ensure_cyx` guessed the channel axis from array sizes),
+  reads the full-resolution level of multiscale elements (`np.asarray` on a
+  pyramid raises), and records each element's pixel grid.
+* `reference_segmentation` refuses labels that are not on the image's pixel
+  grid. Equal shape is not enough: a translated or rescaled mask has the same
+  shape, and aggregation would measure the wrong cells without any error. It
+  takes a new `--image_key`, passed through by the workflow.
+* Tests cover a translated store (accepted), a multiscale store (read at full
+  resolution, identical to single-scale), and labels translated against the
+  image (refused). 21/21 components pass under spatialdata 0.8.0.
+* Verified end to end against the zarr-2 code on exemplar-001 (902 values) and
+  MIBI TONIC (984 values): no value appears, disappears or changes NaN status,
+  and every difference is rounding: at most 2.4e-7 relative, in float32
+  `median_signal_to_background_ratio`, and about 1e-14 in the float64
+  covariate metrics.
+
+### SpatialData DB conversion
+
+* `scripts/create_resources/sddb/sddb_to_dataset.py` converts a SpatialData DB
+  store in one step; the two-environment split existed only because the task
+  could not read zarr 3. Crops slice image and labels at the same window and
+  keep that window as a `Translation`, never using `bounding_box`.
+* Every written store is read back and its label centroids compared with the
+  original authors' per-cell coordinates. On MIBI TONIC: 2002/2002 cells
+  matched, median offset 0.001 px. A crop that loses its offset (932 px) and
+  transposed labels (211 px) are both refused.
+* The re-converted MIBI crop gives bit-identical benchmark results to the
+  earlier two-stage conversion.
+
+### Score file
+
+* Metric components write `uns['metric_tasks' | 'metric_directions' |
+  'metric_strengths']` from the `sprotmetrics` registry, via
+  `src/utils/metric_annotations.py`, and every score record carries
+  `varied_step` / `varied_component`. A metric only ranks methods on the axis
+  it scores, and the score file now says which axis that is.
+  `scripts/run_benchmark/compare_axis.py` does the per-axis selection.
+* 26 of the 82 emitted metric ids have no `sprotmetrics` registry entry: its
+  bundle functions name their keys differently from the ids the registry
+  holds. They are reported as `unregistered` rather than guessed at.
 
 ### Known gaps
 

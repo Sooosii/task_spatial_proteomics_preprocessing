@@ -1,0 +1,23 @@
+# The SpatialData stack, pinned in one place and merged into the docker engine
+# of every component that opens the input zarr store.
+#
+# Pinned exactly, not with >=. task_ist_preprocessing learned this the hard
+# way: an unpinned spatialdata>=0.7.3 silently resolved to 0.8.0 on a rebuild,
+# and 0.8.0's bounding_box query transposed or dropped transformed points in
+# their crop. 0.8.0 is also what writes the SpatialData DB stores this task
+# reads, and the version that task validated. Moving it is a deliberate change
+# with its own benchmark run, never a side effect of rebuilding an image.
+#
+# spatialdata >= 0.6 requires zarr >= 3. There is no version that reads both
+# zarr formats, but 0.8.0 still reads the zarr-2 stores this task wrote under
+# 0.5.0 (with a warning), so existing datasets stay valid.
+#
+# anndata stays below 0.13, as in task_ist_preprocessing. 0.13 requires
+# zarr >= 3.1, so the old zarr<3 pin was what held anndata at 0.12; dropping it
+# without this cap would upgrade anndata as a side effect.
+setup:
+  - type: python
+    pypi:
+      - "spatialdata==0.8.0"
+      - "zarr>=3.0.0"
+      - "anndata>=0.12.0,<0.13"

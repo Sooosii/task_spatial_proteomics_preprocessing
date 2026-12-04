@@ -12,17 +12,15 @@ description: |
 resources:
   - type: python_script
     path: script.py
+  - path: /src/utils/spatialdata_io.py
 
 engines:
   - type: docker
     image: openproblems/base_python:1
+    __merge__: /src/base/setup_spatialdata_partial.yaml
     setup:
       - type: python
         pypi:
-          - "spatialdata==0.5.0"
-          # spatialdata pulls in xarray_schema, which imports pkg_resources
-          - "setuptools<81"
-          - "zarr<3.0.0"
           - "numpy"
           - "pandas"
           - "xarray"

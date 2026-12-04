@@ -6,10 +6,12 @@ detail of the package; the ids and their order here are unchanged.
 """
 
 import argparse
+import sys
 
 import anndata as ad
 import numpy as np
 import sprotmetrics as spm
+
 
 QC_COLUMN = "passed_QC"
 
@@ -53,8 +55,7 @@ def run(par: dict):
 
     out = ad.AnnData(
         uns={
-            "metric_ids": np.array(list(scores), dtype=object),
-            "metric_values": np.array(list(scores.values()), dtype=float),
+            **score_uns(scores),
             "metric_group": "segmentation_quality",
             "evaluated_layer": layer,
             "nuclear_markers": np.array(resolved_nuclear, dtype=object),
@@ -77,8 +78,14 @@ par = {
     "random_state": 0,
     "output": "metrics_segmentation_quality.h5ad",
 }
-meta = {"name": "segmentation_quality"}
+meta = {"name": "segmentation_quality", "resources_dir": "src/utils"}
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because `meta` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from metric_annotations import score_uns  # noqa: E402
 
 
 def main():
