@@ -23,6 +23,7 @@ description: "The only metrics computed from pixels rather than the aggregated m
 resources:
 - type: python_script
   path: script.py
+- path: /src/utils/metric_annotations.py
 engines:
 - type: docker
   image: openproblems/base_python:1

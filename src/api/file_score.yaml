@@ -39,3 +39,28 @@ info:
         name: metric_group
         description: "The metric family that produced these values."
         required: false
+      - type: string
+        name: metric_tasks
+        description: |
+          The preprocessing axes each metric id declares it can judge, as
+          `sprotmetrics` records them, `;`-separated and in the same order as
+          `metric_ids`. A metric only ranks methods on its own axis:
+          `median_signal_to_background_ratio` is an image-correction metric, so
+          comparing segmentation methods on it compares how much background
+          each mask happens to include. Ids with no registry entry are reported
+          as `unregistered` rather than guessed at.
+        multiple: true
+        required: false
+      - type: string
+        name: metric_directions
+        description: |
+          Whether a larger value is better, per metric id. `descriptive` and
+          `ambiguous` mark ids that must not be used to rank.
+        multiple: true
+        required: false
+      - type: string
+        name: metric_strengths
+        description: |
+          How much weight a directional metric can bear: `strong` or `weak`.
+        multiple: true
+        required: false

@@ -10,6 +10,7 @@ description: 'Computes marker-level distribution diagnostics that are useful for
 resources:
 - type: python_script
   path: script.py
+- path: /src/utils/metric_annotations.py
 engines:
 - type: docker
   image: openproblems/base_python:1

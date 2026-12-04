@@ -12,6 +12,7 @@ description: 'Computes metrics for assessing how normalization changes the data,
 resources:
 - type: python_script
   path: script.py
+- path: /src/utils/metric_annotations.py
 engines:
 - type: docker
   image: openproblems/base_python:1

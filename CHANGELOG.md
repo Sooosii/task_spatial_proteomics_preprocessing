@@ -103,6 +103,18 @@ carried across.
   train/test/solution split, which was left over from the OpenProblems task
   template and referred to files this task has never produced.
 
+### Score file
+
+* Metric components write `uns['metric_tasks' | 'metric_directions' |
+  'metric_strengths']` from the `sprotmetrics` registry, via
+  `src/utils/metric_annotations.py`, and every score record carries
+  `varied_step` / `varied_component`. A metric only ranks methods on the axis
+  it scores, and the score file now says which axis that is.
+  `scripts/run_benchmark/compare_axis.py` does the per-axis selection.
+* 26 of the 82 emitted metric ids have no `sprotmetrics` registry entry: its
+  bundle functions name their keys differently from the ids the registry
+  holds. They are reported as `unregistered` rather than guessed at.
+
 ### Known gaps
 
 * `dataset_uns.yaml` carries little more than the run id. The input is a

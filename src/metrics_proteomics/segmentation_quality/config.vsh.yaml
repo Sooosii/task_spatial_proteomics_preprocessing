@@ -19,6 +19,7 @@ description: "Scores segmentation without reference masks, using four properties
 resources:
 - type: python_script
   path: script.py
+- path: /src/utils/metric_annotations.py
 engines:
 - type: docker
   image: openproblems/base_python:1

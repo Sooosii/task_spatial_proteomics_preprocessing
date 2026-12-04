@@ -8,11 +8,13 @@ metrics were computed from.
 
 import argparse
 import json
+import sys
 
 import anndata as ad
 import numpy as np
 import sprotmetrics as spm
 from sprotmetrics._signal import qc_mask_from_table, signal_background_from_stats
+
 
 QC_COLUMN = "passed_QC"
 
@@ -64,8 +66,7 @@ def run(par: dict):
 
     out = ad.AnnData(
         uns={
-            "metric_ids": np.array(list(scores), dtype=object),
-            "metric_values": np.array(list(scores.values()), dtype=float),
+            **score_uns(scores),
             "metric_group": "signal_background",
             "markers": np.array(markers, dtype=object),
             "otsu_thresholds": stats.thresholds.astype(float),
@@ -90,8 +91,14 @@ par = {
     "random_state": 0,
     "output": "metrics_signal_background.h5ad",
 }
-meta = {"name": "signal_background"}
+meta = {"name": "signal_background", "resources_dir": "src/utils"}
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because `meta` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from metric_annotations import score_uns  # noqa: E402
 
 
 def main():
