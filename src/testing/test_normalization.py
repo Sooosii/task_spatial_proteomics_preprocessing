@@ -90,6 +90,16 @@ elif name == "arcsinh_normalization":
     assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
         "normalized layer does not match arcsinh(x / cofactor)"
     )
+elif name == "zscore_normalization":
+    logged = np.log1p(np.clip(raw, 0.0, None))
+    mu, sd = logged.mean(axis=0), logged.std(axis=0)
+    expected = np.where(sd > 0, (logged - mu) / np.where(sd > 0, sd, 1.0), 0.0)
+    assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
+        "normalized layer does not match the per-marker z-score of log1p(x)"
+    )
+    varying = sd > 0
+    assert np.allclose(norm[:, varying].mean(axis=0), 0.0, atol=1e-4), "markers are not centred"
+    assert np.allclose(norm[:, varying].std(axis=0), 1.0, atol=1e-3), "markers do not have unit variance"
 else:
     raise AssertionError(f"no expected transformation defined for component '{name}'")
 

@@ -16,6 +16,12 @@ carried across.
 * Six metric families in `metrics_proteomics`, wrapping
   [`sprotmetrics`](https://github.com/theislab/sprotmetrics) `0.1.0`.
 
+### New methods
+
+* `methods_proteomics_normalization/zscore_normalization`: per-marker z-score
+  of `log1p(x)` across cells (population SD; a zero-variance marker becomes 0),
+  covered by the shared normalization test. Not yet part of `run_benchmark`.
+
 ### Segmentation methods ported from task_ist_preprocessing
 
 * Five segmentation components adapted from
