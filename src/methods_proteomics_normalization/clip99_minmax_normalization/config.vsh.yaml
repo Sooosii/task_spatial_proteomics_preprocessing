@@ -1,0 +1,48 @@
+__merge__: /src/api/comp_method_proteomics_normalization.yaml
+
+name: clip99_minmax_normalization
+label: "99th percentile clip + min-max"
+summary: "Per-marker clip at the 99th percentile, then min-max scaling to [0, 1]"
+description: |
+  Per-marker scaling commonly used in imaging mass cytometry and SPACEc
+  workflows. Raw intensities (negatives set to 0) are clipped, for each marker,
+  at a percentile of that marker's intensities across all cells (99th by
+  default), which caps hot pixels and rare very bright cells. Each marker is
+  then min-max scaled to [0, 1]. A marker whose percentile equals its minimum
+  is set to 0. No log transform is applied. Like z-score, this puts every
+  marker on the same scale but does not correct per-cell differences in
+  overall staining.
+
+arguments:
+  - name: "--percentile"
+    type: double
+    direction: input
+    required: false
+    default: 99.0
+    description: "Per-marker percentile used as the upper clipping bound, in (0, 100]."
+
+references:
+  doi:
+    - 10.1038/s41596-023-00881-0
+links:
+  documentation: https://bodenmillergroup.github.io/IMCDataAnalysis/
+  repository: https://github.com/BodenmillerGroup/steinbock
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        pypi:
+          - "anndata>=0.12.0,<0.13"
+          - "numpy"
+          - "scipy"
+  - type: native
+
+runners:
+  - type: executable
+  - type: nextflow

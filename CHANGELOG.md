@@ -16,6 +16,14 @@ carried across.
 * Six metric families in `metrics_proteomics`, wrapping
   [`sprotmetrics`](https://github.com/theislab/sprotmetrics) `0.1.0`.
 
+### New methods
+
+* `methods_proteomics_normalization/clip99_minmax_normalization`: per marker,
+  clip at the 99th percentile across cells (`--percentile`, negatives set to
+  0), then min-max scale to [0, 1]; a marker whose percentile equals its
+  minimum becomes 0. No log transform, as in IMC and SPACEc workflows.
+  Covered by the shared normalization test. Not yet part of `run_benchmark`.
+
 ### Segmentation methods ported from task_ist_preprocessing
 
 * Five segmentation components adapted from
