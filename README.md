@@ -74,20 +74,30 @@ The workflow takes a **SpatialData Zarr store**: at least one `Images` element
 with dims `(c, y, x)` and a channel coordinate carrying marker names, and
 optionally a `Labels` element used by the `reference` segmentation method.
 
-The public MCMICRO `exemplar-001` download is raw acquisition data — unstitched
-tiles for three imaging cycles — so two steps bridge the gap, both scripted:
+Dataset metadata (`dataset_id`, `dataset_name`, `dataset_summary`, …) is stored
+in the store's `attrs`; see `src/api/file_spatial_proteomics_dataset.yaml`.
+
+The datasets are stored in the OpenProblems LaminDB instance named in
+`.lamin/current_instance`. `scripts/create_resources/` has one
+[uv](https://docs.astral.sh/uv/) script per dataset, which builds the store from
+its public source, checks it against the contract and saves it:
 
 ```bash
-bash scripts/create_resources/isp/prepare_exemplar_001.sh resources/isp
+uv run scripts/create_resources/exemplar_001.py --dry-run   # build and check only
+uv run scripts/create_resources/exemplar_001.py             # also store it in LaminDB
 ```
 
-This downloads the dataset, registers the cycles into one mosaic with `ashlar`,
-and converts the result to `exemplar-001.zarr`. Pass that path as `ZARR_PATH`.
+The public MCMICRO `exemplar-001` download is raw acquisition data (unstitched
+tiles for three imaging cycles), so its script registers the cycles into one
+mosaic with `ashlar` first. That needs a full JDK on `PATH`. Without `--dry-run`,
+the script needs write access to the instance; see `scripts/create_resources/README.md` for the one-time setup. The store ends up
+in `resources/task_spatial_proteomics_preprocessing/datasets/exemplar_001/dataset.spatialdata.zarr`.
+Pass that path as `ZARR_PATH`.
 
 ## Running the benchmark
 
 ```bash
-ZARR_PATH=/path/to/exemplar-001.zarr \
+ZARR_PATH=/path/to/dataset.spatialdata.zarr \
 NUCLEAR_MARKERS="DNA_6,DNA_7,DNA_8" \
 EXCLUSIVE_PAIRS="ECAD:CD45,ECAD:CD11B,SMA:CD45" \
 bash src/workflows/run_benchmark/test.sh

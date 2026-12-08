@@ -203,7 +203,7 @@ def check_alignment(store: Path, reference: dict, label: str) -> dict:
         "matching": matching,
         "objects_in_store": len(ours),
         "matched_to_table": n_matched,
-        "matched_fraction": round(len(common) / len(ours), 4),
+        "matched_fraction": round(n_matched / len(ours), 4),
         "median_offset_px": round(float(np.median(offset)), 3),
         "p95_offset_px": round(float(np.percentile(offset, 95)), 3),
         "median_offset_if_xy_swapped_px": round(float(np.median(swapped)), 3),
@@ -216,6 +216,73 @@ def check_alignment(store: Path, reference: dict, label: str) -> dict:
             "The store is misaligned; not using it."
         )
     return result
+
+
+def convert(store: Path, output: Path, *, image_element: str | None = None,
+            labels_element: str | None = None, crop: int = 0, crop_output: Path | None = None,
+            keep_all_channels: bool = False, drop_suffix=DEFAULT_DROP_SUFFIX,
+            drop_exact=DEFAULT_DROP_EXACT, drop_prefix=DEFAULT_DROP_PREFIX,
+            skip_alignment_check: bool = False, attrs: dict | None = None) -> list[Path]:
+    """Convert `store` to `output` (and an NxN crop if `crop`), returning the paths written.
+
+    `attrs` is dataset metadata added to the attrs of every store written, next
+    to the conversion provenance in `sddb_conversion`.
+    """
+    import spatialdata as sd
+
+    src = sd.read_zarr(store)
+
+    if image_element is None and len(src.images) != 1:
+        raise SystemExit(f"Several image elements, pass --image-element: {list(src.images)}")
+    if labels_element is None:
+        whole = [k for k in src.labels if "whole_cell" in k]
+        labels_element = whole[0] if whole else None
+
+    image, names, image_key, image_grid = read_image(src, image_element)
+    labels, labels_key, labels_grid = read_labels(src, labels_element)
+    assert_same_grid(image_grid, labels_grid, image_key=image_key, labels_key=labels_key)
+    cs = image_grid.coordinate_system
+    print(f">> image {image_key!r} {image.shape}, labels {labels_key!r} {labels.shape}, "
+          f"shared grid in {cs!r}", flush=True)
+
+    if keep_all_channels:
+        keep, dropped = list(range(len(names))), []
+    else:
+        keep, dropped = classify(names, drop_suffix, drop_exact, drop_prefix)
+    image = np.ascontiguousarray(image[keep])
+    markers = [names[i] for i in keep]
+    print(f">> {len(names)} channels -> {len(markers)} kept; dropped: {', '.join(dropped) or 'none'}", flush=True)
+
+    reference = None if skip_alignment_check else authors_coordinates(src, cs)
+    if reference is None and not skip_alignment_check:
+        raise SystemExit("No table with per-cell coordinates to check alignment against; "
+                         "pass --skip-alignment-check to convert anyway.")
+
+    provenance = {
+        "source_store": str(store),
+        "source_attrs": {k: v for k, v in src.attrs.items() if k in ("sddb_provenance", "sddb")},
+        "image_element": image_key,
+        "labels_element": labels_key,
+        "available_labels": list(src.labels),
+        "markers": markers,
+        "dropped_channels": dropped,
+        "source_grid": image_grid.to_json(),
+    }
+
+    outputs = [(output, 0, 0, labels.shape[0], labels.shape[1], "full")]
+    if crop:
+        y0, x0 = densest_window(labels, crop)
+        out = crop_output or output.with_name(output.name.split(".")[0] + f"_crop{crop}.zarr")
+        outputs.append((out, y0, x0, crop, crop, f"crop{crop}"))
+
+    for path, y0, x0, h, w, label in outputs:
+        transform = window_transform(image_grid, y0, x0)
+        store_attrs = {**(attrs or {}), "sddb_conversion": {**provenance, "window_yx": [y0, x0, h, w]}}
+        write_store(path, image[:, y0 : y0 + h, x0 : x0 + w], markers,
+                    labels[y0 : y0 + h, x0 : x0 + w], transform, cs, store_attrs)
+        if reference is not None:
+            check_alignment(path, reference, label)
+    return [o[0] for o in outputs]
 
 
 def main() -> None:
@@ -234,62 +301,11 @@ def main() -> None:
                     help="For stores with no per-cell coordinates to check against. Not for MIBI.")
     args = ap.parse_args()
 
-    import spatialdata as sd
-
-    src = sd.read_zarr(args.store)
-
-    if args.image_element is None and len(src.images) != 1:
-        raise SystemExit(f"Several image elements, pass --image-element: {list(src.images)}")
-    labels_element = args.labels_element
-    if labels_element is None:
-        whole = [k for k in src.labels if "whole_cell" in k]
-        labels_element = whole[0] if whole else None
-
-    image, names, image_key, image_grid = read_image(src, args.image_element)
-    labels, labels_key, labels_grid = read_labels(src, labels_element)
-    assert_same_grid(image_grid, labels_grid, image_key=image_key, labels_key=labels_key)
-    cs = image_grid.coordinate_system
-    print(f">> image {image_key!r} {image.shape}, labels {labels_key!r} {labels.shape}, "
-          f"shared grid in {cs!r}", flush=True)
-
-    if args.keep_all_channels:
-        keep, dropped = list(range(len(names))), []
-    else:
-        keep, dropped = classify(names, args.drop_suffix, args.drop_exact, args.drop_prefix)
-    image = np.ascontiguousarray(image[keep])
-    markers = [names[i] for i in keep]
-    print(f">> {len(names)} channels -> {len(markers)} kept; dropped: {', '.join(dropped) or 'none'}", flush=True)
-
-    reference = None if args.skip_alignment_check else authors_coordinates(src, cs)
-    if reference is None and not args.skip_alignment_check:
-        raise SystemExit("No table with per-cell coordinates to check alignment against; "
-                         "pass --skip-alignment-check to convert anyway.")
-
-    provenance = {
-        "source_store": str(args.store),
-        "source_attrs": {k: v for k, v in src.attrs.items() if k in ("sddb_provenance", "sddb")},
-        "image_element": image_key,
-        "labels_element": labels_key,
-        "available_labels": list(src.labels),
-        "markers": markers,
-        "dropped_channels": dropped,
-        "source_grid": image_grid.to_json(),
-    }
-
-    outputs = [(args.output, 0, 0, labels.shape[0], labels.shape[1], "full")]
-    if args.crop:
-        y0, x0 = densest_window(labels, args.crop)
-        s = args.crop
-        out = args.crop_output or args.output.with_name(args.output.stem + f"_crop{s}.zarr")
-        outputs.append((out, y0, x0, s, s, f"crop{s}"))
-
-    for path, y0, x0, h, w, label in outputs:
-        transform = window_transform(image_grid, y0, x0)
-        attrs = {"sddb_conversion": {**provenance, "window_yx": [y0, x0, h, w]}}
-        write_store(path, image[:, y0 : y0 + h, x0 : x0 + w], markers,
-                    labels[y0 : y0 + h, x0 : x0 + w], transform, cs, attrs)
-        if reference is not None:
-            check_alignment(path, reference, label)
+    convert(args.store, args.output, image_element=args.image_element,
+            labels_element=args.labels_element, crop=args.crop, crop_output=args.crop_output,
+            keep_all_channels=args.keep_all_channels, drop_suffix=args.drop_suffix,
+            drop_exact=args.drop_exact, drop_prefix=args.drop_prefix,
+            skip_alignment_check=args.skip_alignment_check)
 
 
 if __name__ == "__main__":
