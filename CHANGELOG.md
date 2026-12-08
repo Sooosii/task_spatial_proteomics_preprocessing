@@ -293,9 +293,10 @@ carried across.
 
 ### Known gaps
 
-* exemplar-001 is stored in LaminDB. MIBI TONIC, the `from_lamin.yaml`
-  datasets and the test resource collection are not yet, and the collection
-  still has to be pinned in `_viash.yaml`.
+* exemplar-001, the three `from_lamin.yaml` datasets and the exemplar-001 test
+  resource collection (pinned in `_viash.yaml`) are stored in LaminDB. MIBI
+  TONIC is not yet: it needs its panel and pixel size. The component tests
+  still build synthetic fixtures; none reads the synced test resources yet.
 * The `attrs` in the dataset contract need `attrs` support in the common
   file-format schema (openproblems-bio/common_resources#44, open).
 * There is no `workflows/process_datasets`. The template's version implements a
