@@ -1,0 +1,22 @@
+# arcsinh cofactor variants for run_benchmark's --method_parameters_yaml.
+#
+# arcsinh(x / cofactor) is linear below about the cofactor and logarithmic
+# above it, so the right cofactor depends on the intensity scale of the
+# platform. arcsinh_normalization's default, 5, is the CyTOF convention and
+# runs in the baseline chain. This file adds one chain per extra value:
+#
+#   1    IMC and MIBI ion counts
+#   150  fluorescence (CyCIF, CODEX, MACSima), as in flow cytometry
+#
+# Each value becomes a chain that differs from the baseline in the
+# normalization step alone, named arcsinh_normalization_cofactor_<value>.
+# arcsinh_normalization has to be among --normalization_methods (it is by
+# default). To use:
+#
+#   METHOD_PARAMETERS_YAML=scripts/run_benchmark/parameter_sets/arcsinh_cofactors.yaml \
+#     INPUT_ZARR=/path/to/dataset.zarr scripts/run_benchmark/run_full_local.sh
+
+parameters:
+  arcsinh_normalization:
+    sweep:
+      cofactor: [1, 150]

@@ -90,6 +90,25 @@ elif name == "arcsinh_normalization":
     assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
         "normalized layer does not match arcsinh(x / cofactor)"
     )
+
+    # The cofactors swept by scripts/run_benchmark/parameter_sets/arcsinh_cofactors.yaml.
+    for cofactor in (1.0, 150.0):
+        print(f">> Checking --cofactor {cofactor:g}", flush=True)
+        variant_output = work / f"arcsinh_cofactor_{cofactor:g}.h5ad"
+        subprocess.run(
+            [
+                meta["executable"],
+                "--input", str(input_path),
+                "--cofactor", str(cofactor),
+                "--output", str(variant_output),
+            ],
+            check=True,
+        )
+        variant = ad.read_h5ad(variant_output)
+        assert variant.uns["normalization"]["cofactor"] == cofactor
+        assert np.allclose(
+            variant.layers["normalized"], np.arcsinh(raw / cofactor), rtol=1e-4, atol=1e-5
+        ), f"normalized layer does not match arcsinh(x / {cofactor:g})"
 else:
     raise AssertionError(f"no expected transformation defined for component '{name}'")
 
