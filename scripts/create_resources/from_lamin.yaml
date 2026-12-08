@@ -95,27 +95,3 @@ datasets:
       segmentation_nuclear_markers: DAPI
       membrane_markers: CD45RB,CD326
       exclusive_pairs: CD3:CD20_Cytoplasmic,CD326:CD3,CD326:CD20_Cytoplasmic
-
-  - id: hickey2023_intestine_codex
-    source: M3UpBVmB9rDw5PLb0000  # hackathon/spatial_proteomics_preprocessing/hickey2023organization_btdllzgy_0002_crop.spatialdata.zarr
-    image_element: image
-    labels_element: cell
-    crop: null  # the source is already a 1024 px crop
-    pixel_size_um: 1.0  # as given by spora; check against the study's imaging resolution
-    attrs:
-      dataset_id: hickey2023_intestine_codex
-      dataset_name: Hickey 2023 human intestine (CODEX)
-      dataset_summary: CODEX image of human intestine, 59 markers, 1024 px crop with the study's cell segmentation.
-      dataset_description: >-
-        CODEX multiplexed imaging of human intestine from Hickey et al. 2023 (tissue
-        btdllzgy_0002), 59 markers including the nuclear stains DRAQ5 and HOECHST2, as a
-        1024 x 1024 px crop prepared through spora. The cell masks of the source study are kept
-        as the reference labels.
-      dataset_organism: homo_sapiens
-      segmentation_source: author
-    panel:
-      # DRAQ5 and Hoechst are two different DNA stains of the same nuclei
-      nuclear_markers: DRAQ5,HOECHST2
-      segmentation_nuclear_markers: HOECHST2
-      membrane_markers: CD45,CYTOKERATIN
-      exclusive_pairs: CD3:CD19,CYTOKERATIN:CD45,CD3:CD68

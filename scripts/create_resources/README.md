@@ -12,7 +12,7 @@ LaminDB records the script as the transform that made the dataset.
 |---|---|---|
 | `exemplar_001.py` | MCMICRO exemplar-001, CyCIF, 12 channels, no labels | public MCMICRO download, registered with ashlar (`isp/prepare_exemplar_001.sh`) |
 | `mibi_tonic.py` | MIBI TONIC, MIBI-TOF, author whole-cell labels | a local copy of the SpatialData DB store, converted with `sddb/sddb_to_dataset.py` |
-| `from_lamin.py` | every dataset in `from_lamin.yaml`: OMAP-10, OMAP-21 and OMAP-23 (MACSima), Hickey 2023 (CODEX, author labels) | SpatialData stores collaborators put in LaminDB, cropped to 2048 px of tissue where larger |
+| `from_lamin.py` | every dataset in `from_lamin.yaml`: OMAP-10, OMAP-21 and OMAP-23 (MACSima) | SpatialData stores collaborators put in LaminDB, cropped to 2048 px of tissue |
 
 Run them from the root of the repository:
 

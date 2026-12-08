@@ -235,7 +235,7 @@ carried across.
   its dtype and its place in the slide. Channel names are normalised, the
   metadata is added and the source artifact is recorded as the run's input.
   First datasets: OMAP-10 and OMAP-21 palatine tonsil and OMAP-23 appendix
-  (MACSima), and a Hickey 2023 CODEX intestine crop with the study's cell masks.
+  (MACSima).
 * `scripts/create_test_resources/exemplar_001.py` crops the stored exemplar-001
   dataset to 512 px and runs the default method of each step on it, plus the
   `segmentation_quality` metric. Its outputs, one example of every file format
@@ -247,8 +247,6 @@ carried across.
 * exemplar-001 is stored in LaminDB. MIBI TONIC, the `from_lamin.yaml`
   datasets and the test resource collection are not yet, and the collection
   still has to be pinned in `_viash.yaml`.
-* The Hickey 2023 pixel size (1.0 um) is taken from spora and not yet checked
-  against the study's imaging resolution.
 * The `attrs` in the dataset contract need `attrs` support in the common
   file-format schema (openproblems-bio/common_resources#44, open).
 * There is no `workflows/process_datasets`. The template's version implements a
