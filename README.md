@@ -127,6 +127,7 @@ how to select methods and sweep parameters, and how to run the tests.
 |---|---|
 | Julius Stein | author |
 | Sergio Marco Salas | author, maintainer |
+| Daniel Strobl | author, maintainer |
 
 ## Component types
 
