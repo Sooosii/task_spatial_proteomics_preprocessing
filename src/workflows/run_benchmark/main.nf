@@ -73,7 +73,8 @@ workflow run_wf {
   corr_methods = [
     no_image_correction,
     basic_image_correction,
-    flatfield_image_correction
+    flatfield_image_correction,
+    clahe_image_correction
   ]
 
   corr_ch = init_ch
