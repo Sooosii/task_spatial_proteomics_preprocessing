@@ -1,0 +1,1202 @@
+# Progress tracker for task_spatial_proteomics_preprocessing.
+#
+# This file is the source of truth. Edit it in a PR, then regenerate the page:
+#   python scripts/project/render_tracker.py
+# which rewrites docs/tracker/README.md (CI-friendly check: add --check).
+#
+# Allowed values
+#   methods.status:   todo | in_progress | done | skipped
+#   methods.stage:    infrastructure | image_correction | segmentation | controls |
+#                     aggregation | qc | normalization
+#   methods.source:   repo (written here) | copy (adapt an openproblems component) | new (to write)
+#   methods.priority: T1 (add first) | T2 (later or platform-specific) | omit
+#   datasets.status:  candidate | converting | in_benchmark | dropped
+#   metrics.status:   wired | available (in sprotmetrics, not wired) | candidate |
+#                     blocked | not_adapting
+#   owner:            GitHub handle, without the @
+#
+# Seeded 2026-12-08 from the components under src/, docs/metrics_catalogue.csv,
+# CHANGELOG.md and a literature review of multiplexed-imaging preprocessing.
+
+methods:
+- id: nucleus-mask-output
+  stage: infrastructure
+  name: Nucleus mask output
+  status: todo
+  priority: T1
+  source: new
+  from: src/api/comp_method_proteomics_segmentation.yaml
+  detail: Segmentation writes one label image; nuclear_enrichment and morphology QC need nucleus labels too
+  owner: null
+- id: panel-config-per-dataset
+  stage: infrastructure
+  name: Panel config per dataset
+  status: todo
+  priority: T1
+  source: new
+  detail: Nuclear markers, replicate DNA channels, mutually exclusive pairs, expected compartment per marker
+  owner: null
+- id: process-datasets-workflow
+  stage: infrastructure
+  name: process_datasets workflow
+  status: todo
+  priority: T1
+  source: new
+  detail: Write dataset metadata into the store; known gap in CHANGELOG
+  owner: null
+- id: test-resources-on-s3
+  stage: infrastructure
+  name: Test resources on S3
+  status: todo
+  priority: T1
+  source: new
+  from: s3://openproblems-data/resources_test/
+  detail: Upload exemplar_001 crop so CI can run the workflow test
+  owner: null
+- id: no-image-correction
+  stage: image_correction
+  name: No image correction
+  status: done
+  source: repo
+  from: methods_image_correction/no_image_correction
+  detail: Pass-through control
+  owner: null
+- id: percentile-background
+  stage: image_correction
+  name: Percentile background
+  status: done
+  source: repo
+  from: methods_image_correction/basic_image_correction
+  detail: Per-channel low percentile subtraction
+  owner: null
+- id: flat-field-smoothing
+  stage: image_correction
+  name: Flat-field (smoothing)
+  status: done
+  source: repo
+  from: methods_image_correction/flatfield_image_correction
+  detail: Low-frequency illumination estimate, subtract or divide
+  owner: null
+- id: basicpy
+  stage: image_correction
+  name: BaSiCPy
+  status: todo
+  priority: T1
+  source: new
+  from: pip basicpy
+  detail: Flat- and dark-field from tiles; needs unstitched input (exemplar_001 raw tiles qualify)
+  link: https://doi.org/10.1038/ncomms14836
+  owner: null
+- id: backsub-mcmicro
+  stage: image_correction
+  name: Backsub (MCMICRO)
+  status: todo
+  priority: T1
+  source: new
+  from: labsyspharm/background_subtraction
+  detail: Subtract blank/AF cycles scaled by exposure
+  link: https://doi.org/10.1038/s41592-021-01308-y
+  owner: null
+- id: hot-pixel-filter
+  stage: image_correction
+  name: Hot-pixel filter
+  status: todo
+  priority: T1
+  source: new
+  from: steinbock
+  detail: steinbock 3×3 neighbour clip; IMC and MIBI
+  link: https://doi.org/10.1038/s41596-023-00881-0
+  owner: null
+- id: clahe
+  stage: image_correction
+  name: CLAHE
+  status: todo
+  priority: T1
+  source: new
+  from: scikit-image
+  detail: Contrast-limited adaptive histogram equalization baseline
+  owner: null
+- id: rosetta-toffy
+  stage: image_correction
+  name: Rosetta + toffy
+  status: todo
+  priority: T1
+  source: new
+  from: pip toffy
+  detail: MIBI crosstalk, background and drift compensation
+  link: https://pypi.org/project/toffy
+  owner: null
+- id: valis-registration
+  stage: image_correction
+  name: VALIS registration
+  status: todo
+  priority: T2
+  source: new
+  from: pip valis-wsi
+  detail: Non-rigid cross-cycle registration; only for unregistered inputs
+  link: https://doi.org/10.1038/s41467-023-40218-9
+  owner: null
+- id: imc-spillover-compensation
+  stage: image_correction
+  name: IMC spillover compensation
+  status: todo
+  priority: T2
+  source: new
+  detail: CATALYST-style NNLS with a bead spillover matrix
+  link: https://doi.org/10.1016/j.cels.2018.02.010
+  owner: null
+- id: imc-denoise
+  stage: image_correction
+  name: IMC-Denoise
+  status: todo
+  priority: T2
+  source: new
+  detail: Hot pixels plus self-supervised shot-noise filter; old TF stack
+  link: https://doi.org/10.1038/s41467-023-37123-6
+  owner: null
+- id: spide-sr
+  stage: image_correction
+  name: SpiDe-Sr
+  status: todo
+  priority: T2
+  source: new
+  detail: Self-supervised IMC denoising
+  link: https://doi.org/10.1038/s41467-024-46989-z
+  owner: null
+- id: clear-af
+  stage: image_correction
+  name: CLEAR-AF
+  status: todo
+  priority: T2
+  source: new
+  detail: Cross-platform autofluorescence removal (preprint)
+  link: https://doi.org/10.1101/2025.11.22.689928
+  owner: null
+- id: afid
+  stage: image_correction
+  name: AFid
+  status: todo
+  priority: T2
+  source: new
+  detail: Mask autofluorescent objects present in several channels
+  link: https://doi.org/10.1093/bioinformatics/btaa780
+  owner: null
+- id: cellpose3-restoration
+  stage: image_correction
+  name: Cellpose3 restoration
+  status: todo
+  priority: T2
+  source: new
+  from: pip cellpose
+  detail: Denoise DNA/membrane channels before segmentation only
+  owner: null
+- id: ashlar
+  stage: image_correction
+  name: ASHLAR
+  status: skipped
+  source: new
+  detail: Stitching and registration; upstream of the SpatialData input
+  owner: null
+- id: noise2void-care
+  stage: image_correction
+  name: Noise2Void / CARE
+  status: skipped
+  source: new
+  detail: Needs per-dataset training; not standard practice
+  owner: null
+- id: basic-threshold
+  stage: segmentation
+  name: Basic threshold
+  status: done
+  source: repo
+  from: methods_proteomics_segmentation/basic_threshold_segmentation
+  detail: Quantile threshold on nuclear channel
+  owner: null
+- id: watershed-expansion
+  stage: segmentation
+  name: Watershed + expansion
+  status: done
+  source: repo
+  from: methods_proteomics_segmentation/watershed_expand_segmentation
+  detail: Distance watershed and label expansion
+  owner: null
+- id: watershed-txsim
+  stage: segmentation
+  name: Watershed (txsim)
+  status: done
+  source: copy
+  from: task_ist_preprocessing watershed
+  detail: CLAHE, local Otsu, watershed
+  owner: null
+- id: cellpose-cyto3-nuclei
+  stage: segmentation
+  name: Cellpose (cyto3 / nuclei)
+  status: done
+  priority: T1
+  source: copy
+  from: task_ist_preprocessing cellpose
+  detail: Classic Cellpose, nuclear and membrane markers by name
+  link: https://doi.org/10.1038/s41592-020-01018-x
+  owner: null
+- id: cellpose-sam
+  stage: segmentation
+  name: Cellpose-SAM
+  status: done
+  priority: T1
+  source: copy
+  from: task_ist_preprocessing cellposev4
+  detail: cellpose>=4 cpsam; GPU; CC-BY-NC weights
+  link: https://doi.org/10.1101/2025.04.28.651001
+  owner: null
+- id: stardist
+  stage: segmentation
+  name: StarDist
+  status: done
+  priority: T1
+  source: copy
+  from: task_ist_preprocessing stardist
+  detail: 2D_versatile_fluo nuclei with big-image tiling
+  owner: null
+- id: mesmer-deepcell
+  stage: segmentation
+  name: Mesmer (DeepCell)
+  status: todo
+  priority: T1
+  source: new
+  from: pip deepcell
+  detail: Nuclear + membrane whole-cell model; weights need a DeepCell access token
+  link: https://doi.org/10.1038/s41587-021-01094-0
+  owner: null
+- id: instanseg
+  stage: segmentation
+  name: InstanSeg
+  status: todo
+  priority: T1
+  source: new
+  from: pip instanseg-torch
+  detail: Channel-invariant, CPU-capable
+  link: https://arxiv.org/abs/2408.15954
+  owner: null
+- id: cellotype
+  stage: segmentation
+  name: CelloType
+  status: todo
+  priority: T1
+  source: new
+  detail: Joint segmentation and classification transformer
+  link: https://doi.org/10.1038/s41592-024-02513-1
+  owner: null
+- id: nuclear-expansion-post-step
+  stage: segmentation
+  name: Nuclear expansion post-step
+  status: todo
+  priority: T1
+  source: new
+  from: scikit-image
+  detail: expand_labels by a distance in µm, applied to any nuclear mask
+  owner: null
+- id: cellsam
+  stage: segmentation
+  name: CellSAM
+  status: todo
+  priority: T2
+  source: new
+  detail: Detector-prompted SAM, nuclear + membrane; heavy
+  link: https://doi.org/10.1038/s41592-025-02879-w
+  owner: null
+- id: unmicst-s3segmenter
+  stage: segmentation
+  name: UnMicst + S3segmenter
+  status: todo
+  priority: T2
+  source: new
+  from: Docker
+  detail: MCMICRO; native nucleus/cytoplasm/cell masks
+  owner: null
+- id: mediar
+  stage: segmentation
+  name: MEDIAR
+  status: todo
+  priority: T2
+  source: new
+  detail: NeurIPS 2022 challenge winner; not trained on multiplexed tissue
+  link: https://arxiv.org/abs/2212.03465
+  owner: null
+- id: impartial
+  stage: segmentation
+  name: ImPartial
+  status: todo
+  priority: T2
+  source: new
+  detail: Scribble-trained whole-cell model (preprint)
+  link: https://arxiv.org/abs/2605.24128
+  owner: null
+- id: ilastik-cellprofiler
+  stage: segmentation
+  name: ilastik + CellProfiler
+  status: skipped
+  source: new
+  detail: Needs interactive training per dataset
+  owner: null
+- id: micro-sam
+  stage: segmentation
+  name: micro-SAM
+  status: skipped
+  source: new
+  detail: Not tuned for multiplexed tissue
+  owner: null
+- id: cellseg
+  stage: segmentation
+  name: CellSeg
+  status: skipped
+  source: new
+  detail: Superseded TF1 tool
+  owner: null
+- id: transcript-based-segmenters
+  stage: segmentation
+  name: Transcript-based segmenters
+  status: skipped
+  source: copy
+  from: task_ist_preprocessing
+  detail: 'baysor, proseg, comseg, segger: need transcripts'
+  owner: null
+- id: reference-labels
+  stage: controls
+  name: Reference labels
+  status: done
+  source: repo
+  from: methods_proteomics_segmentation/reference_segmentation
+  detail: Positive control from dataset labels
+  owner: null
+- id: binning
+  stage: controls
+  name: Binning
+  status: done
+  source: copy
+  from: task_ist_preprocessing binning
+  detail: Square bins; ignores image content
+  owner: null
+- id: random-voronoi
+  stage: controls
+  name: Random Voronoi
+  status: todo
+  priority: T1
+  source: copy
+  from: task_spatial_segmentation random_voronoi
+  detail: Negative control with cell-like shapes
+  owner: null
+- id: empty-labels
+  stage: controls
+  name: Empty labels
+  status: todo
+  priority: T2
+  source: copy
+  from: task_spatial_segmentation empty_labels
+  detail: Degenerate negative control
+  owner: null
+- id: mean-intensity
+  stage: aggregation
+  name: Mean intensity
+  status: done
+  source: repo
+  from: methods_protein_aggregation/mean_intensity_aggregation
+  owner: null
+- id: sum-intensity
+  stage: aggregation
+  name: Sum intensity
+  status: done
+  source: repo
+  from: methods_protein_aggregation/sum_intensity_aggregation
+  owner: null
+- id: median-intensity
+  stage: aggregation
+  name: Median intensity
+  status: done
+  source: repo
+  from: methods_protein_aggregation/median_intensity_aggregation
+  owner: null
+- id: compartment-aggregation
+  stage: aggregation
+  name: Compartment aggregation
+  status: todo
+  priority: T1
+  source: new
+  detail: Nucleus / cytoplasm / membrane ring per marker (MCQuant-style); needs nucleus mask
+  owner: null
+- id: redsea
+  stage: aggregation
+  name: REDSEA
+  status: todo
+  priority: T1
+  source: new
+  from: Python port or SPACEc
+  detail: Lateral spillover correction from shared cell boundaries
+  link: https://doi.org/10.3389/fimmu.2021.652631
+  owner: null
+- id: spatial-smoothing-mean
+  stage: aggregation
+  name: Spatial smoothing → mean
+  status: todo
+  priority: T1
+  source: new
+  from: retogerber/cautils
+  detail: Best simple spillover correction in Gerber et al. (preprint)
+  link: https://doi.org/10.64898/2025.12.16.693927
+  owner: null
+- id: mask-resampling-median
+  stage: aggregation
+  name: Mask resampling → median
+  status: todo
+  priority: T1
+  source: new
+  from: retogerber/cautils
+  detail: Same benchmark as above
+  link: https://doi.org/10.64898/2025.12.16.693927
+  owner: null
+- id: trimmed-mean-upper-quantile
+  stage: aggregation
+  name: Trimmed mean / upper quantile
+  status: todo
+  priority: T2
+  source: new
+  from: numpy
+  detail: Robust per-mask statistics
+  owner: null
+- id: nimbus-marker-positivity
+  stage: aggregation
+  name: Nimbus marker positivity
+  status: todo
+  priority: T2
+  source: new
+  detail: Pretrained positivity classifier; alternative output
+  owner: null
+- id: pixie
+  stage: aggregation
+  name: Pixie
+  status: skipped
+  source: new
+  detail: Phenotyping, not aggregation
+  owner: null
+- id: no-qc
+  stage: qc
+  name: No QC
+  status: done
+  source: repo
+  from: methods_proteomics_qc/no_qc_filter
+  owner: null
+- id: fixed-threshold-qc
+  stage: qc
+  name: Fixed threshold QC
+  status: done
+  source: repo
+  from: methods_proteomics_qc/basic_qc_filter
+  detail: Area and total intensity minimums
+  owner: null
+- id: adaptive-quantile-qc
+  stage: qc
+  name: Adaptive quantile QC
+  status: done
+  source: repo
+  from: methods_proteomics_qc/adaptive_quantile_qc_filter
+  owner: null
+- id: morphology-filters
+  stage: qc
+  name: Morphology filters
+  status: todo
+  priority: T1
+  source: new
+  from: scikit-image
+  detail: Solidity, eccentricity, upper area, border objects, nucleus/cell ratio
+  owner: null
+- id: cycle-dropout-dna-loss
+  stage: qc
+  name: Cycle dropout / DNA loss
+  status: todo
+  priority: T1
+  source: new
+  detail: Flag cells whose DNA signal drops across cycles (CyLinter idea)
+  link: https://pubmed.ncbi.nlm.nih.gov/39478175/
+  owner: null
+- id: mutually-exclusive-markers
+  stage: qc
+  name: Mutually exclusive markers
+  status: todo
+  priority: T1
+  source: new
+  detail: Flag co-positive incompatible lineage markers; same pairs as the metric
+  owner: null
+- id: qual-if-ai
+  stage: qc
+  name: QUAL-IF-AI
+  status: todo
+  priority: T1
+  source: new
+  from: TCWO/QualIFAI
+  detail: DL detection of folds, bubbles, blur, debris on DAPI
+  link: https://doi.org/10.1016/j.xcrp.2024.102220
+  owner: null
+- id: starling-error-probability
+  stage: qc
+  name: STARLING error probability
+  status: todo
+  priority: T2
+  source: new
+  from: pip biostarling
+  detail: Per-cell segmentation-error score
+  link: https://doi.org/10.1038/s41467-024-55214-w
+  owner: null
+- id: focus-blur-qc
+  stage: qc
+  name: Focus / blur QC
+  status: todo
+  priority: T2
+  source: new
+  from: scikit-image
+  detail: Laplacian variance per tile
+  owner: null
+- id: cylinter-interactive
+  stage: qc
+  name: CyLinter (interactive)
+  status: skipped
+  source: new
+  detail: Human-in-the-loop; reimplement scriptable parts instead
+  owner: null
+- id: no-normalization
+  stage: normalization
+  name: No normalization
+  status: done
+  source: repo
+  from: methods_proteomics_normalization/no_normalization
+  owner: null
+- id: total-log1p
+  stage: normalization
+  name: Total + log1p
+  status: done
+  source: repo
+  from: methods_proteomics_normalization/total_log1p_normalization
+  owner: null
+- id: arcsinh
+  stage: normalization
+  name: arcsinh
+  status: done
+  source: repo
+  from: methods_proteomics_normalization/arcsinh_normalization
+  detail: Single cofactor
+  owner: null
+- id: arcsinh-cofactor-variants
+  stage: normalization
+  name: arcsinh cofactor variants
+  status: todo
+  priority: T1
+  source: new
+  detail: Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets
+  owner: null
+- id: flowvs-cofactor-selection
+  stage: normalization
+  name: flowVS cofactor selection
+  status: todo
+  priority: T1
+  source: new
+  detail: Per-channel cofactor by Bartlett's statistic
+  owner: null
+- id: z-score
+  stage: normalization
+  name: z-score
+  status: todo
+  priority: T1
+  source: new
+  detail: Per marker per image; optional double z-score
+  owner: null
+- id: 99th-percentile-clip-min-max
+  stage: normalization
+  name: 99th percentile clip + min-max
+  status: todo
+  priority: T1
+  source: new
+  detail: IMC/SPACEc default
+  owner: null
+- id: normalize-by-area
+  stage: normalization
+  name: Normalize by area
+  status: todo
+  priority: T1
+  source: copy
+  from: task_ist_preprocessing normalize_by_volume
+  detail: Divide by area scaled to median
+  owner: null
+- id: uniform
+  stage: normalization
+  name: UniFORM
+  status: todo
+  priority: T1
+  source: new
+  from: GitHub kunlunW/UniFORM
+  detail: Histogram landmark registration across slides
+  link: https://doi.org/10.1101/2024.12.06.626879
+  owner: null
+- id: combat
+  stage: normalization
+  name: ComBat
+  status: todo
+  priority: T1
+  source: copy
+  from: task_cyto_batch_integration combat
+  detail: Multi-slide only
+  owner: null
+- id: cycombine
+  stage: normalization
+  name: cyCombine
+  status: todo
+  priority: T1
+  source: copy
+  from: task_cyto_batch_integration cycombine
+  detail: SOM clusters then ComBat; multi-slide
+  link: https://doi.org/10.1038/s41467-022-29383-5
+  owner: null
+- id: fastmnn
+  stage: normalization
+  name: fastMNN
+  status: todo
+  priority: T2
+  source: new
+  from: R batchelor
+  detail: MNN batch correction from the IMC protocol
+  owner: null
+- id: harmony
+  stage: normalization
+  name: Harmony
+  status: todo
+  priority: T2
+  source: copy
+  from: task_cyto_batch_integration harmonypy
+  detail: Embedding-level batch correction
+  owner: null
+- id: limma-gaussnorm-rpca
+  stage: normalization
+  name: limma / GaussNorm / RPCA
+  status: todo
+  priority: T2
+  source: copy
+  from: task_cyto_batch_integration
+  detail: Already wrapped batch methods
+  owner: null
+- id: rank-quantile
+  stage: normalization
+  name: Rank / quantile
+  status: todo
+  priority: T2
+  source: new
+  detail: Baseline
+  owner: null
+- id: gammagater
+  stage: normalization
+  name: GammaGateR
+  status: todo
+  priority: T2
+  source: new
+  from: R
+  detail: Positivity probabilities per slide and channel
+  link: https://doi.org/10.1093/bioinformatics/btae356
+  owner: null
+- id: cytonorm
+  stage: normalization
+  name: CytoNorm
+  status: skipped
+  source: copy
+  from: task_cyto_batch_integration cytonorm
+  detail: Needs control samples per batch
+  owner: null
+- id: mxnorm
+  stage: normalization
+  name: mxnorm
+  status: skipped
+  source: new
+  detail: R only; UniFORM covers it
+  owner: null
+datasets:
+- id: exemplar-001-mcmicro
+  group: full_panel
+  name: exemplar_001 (MCMICRO)
+  status: in_benchmark
+  platform: CyCIF
+  ground_truth: Pipeline labels only (not ground truth)
+  detail: Built by scripts/create_resources/isp/prepare_exemplar_001.sh; 12 channels incl. 3 DNA cycles
+  link: https://mcmicro.org/datasets/
+  owner: null
+- id: mibi-tonic
+  group: full_panel
+  name: MIBI TONIC
+  status: in_benchmark
+  platform: MIBI-TOF
+  ground_truth: Author masks and cell coordinates
+  detail: Converted from SpatialData DB with sddb_to_dataset.py; centroids verified (2002/2002 cells)
+  owner: null
+- id: steinbock-io-spatialdata-sandbox
+  group: full_panel
+  name: steinbock_io (spatialdata sandbox)
+  status: candidate
+  platform: IMC
+  ground_truth: steinbock masks
+  detail: Already SpatialData
+  owner: null
+- id: keren-2018-tnbc
+  group: full_panel
+  name: Keren 2018 TNBC
+  status: candidate
+  platform: MIBI
+  ground_truth: Masks, cell types
+  detail: Cell types enable silhouette_cell_type
+  owner: null
+- id: hickey-2023-intestine-hubmap
+  group: full_panel
+  name: Hickey 2023 intestine (HuBMAP)
+  status: candidate
+  platform: CODEX
+  ground_truth: Cell types
+  detail: Large CODEX panel
+  owner: null
+- id: pan-m-nimbus
+  group: full_panel
+  name: Pan-M (Nimbus)
+  status: candidate
+  platform: CODEX, MIBI, Vectra
+  ground_truth: Marker positivity, cell types
+  detail: Per-cell marker positivity scores normalization directly
+  owner: null
+- id: danenberg-2022-breast
+  group: full_panel
+  name: Danenberg 2022 breast
+  status: candidate
+  platform: IMC
+  ground_truth: Masks, cell types
+  detail: Larger IMC cohort
+  owner: null
+- id: immucan
+  group: full_panel
+  name: IMMUcan
+  status: candidate
+  platform: IMC
+  ground_truth: steinbock masks, cell types
+  owner: null
+- id: htan-crc-lin-2023
+  group: full_panel
+  name: HTAN CRC (Lin 2023)
+  status: candidate
+  platform: CyCIF, Orion
+  ground_truth: Masks, phenotypes
+  detail: Very large; includes H&E
+  owner: null
+- id: starling-cell-pellet-standards
+  group: full_panel
+  name: STARLING cell-pellet standards
+  status: candidate
+  platform: IMC
+  ground_truth: Known composition
+  detail: 'Known mixtures: truth for spillover and QC'
+  owner: null
+- id: tissuenet
+  group: segmentation_ground_truth
+  name: TissueNet
+  status: candidate
+  platform: CODEX, CyCIF, IMC, MIBI, Vectra
+  ground_truth: Whole-cell and nuclear masks
+  detail: Two-channel crops only
+  link: https://doi.org/10.1038/s41587-021-01094-0
+  owner: null
+- id: aleynick-2023
+  group: segmentation_ground_truth
+  name: Aleynick 2023
+  status: candidate
+  platform: CODEX, Vectra, InSituPlex
+  ground_truth: Whole-cell and nuclear masks
+  detail: 105k reviewed annotations, CC-BY, full panels
+  link: https://doi.org/10.1038/s41597-023-02108-z
+  owner: null
+- id: sankaranarayanan-2025-sets
+  group: segmentation_ground_truth
+  name: Sankaranarayanan 2025 sets
+  status: candidate
+  platform: mIF
+  ground_truth: Nuclear masks
+  detail: Nuclei across 7 tissues
+  link: https://doi.org/10.1038/s42003-025-08184-8
+  owner: null
+metrics:
+- id: n_cells
+  component: basic
+  status: wired
+  judges: segmentation
+  direction: none
+  what: Number of segmented objects
+- id: n_markers
+  component: basic
+  status: wired
+  judges: dataset statistics
+  direction: none
+  what: Panel size
+- id: qc_pass_rate
+  component: basic
+  status: wired
+  judges: QC
+  direction: none
+  what: Fraction of cells passing QC
+- id: median_area
+  component: basic
+  status: wired
+  judges: segmentation
+  direction: none
+  what: Median object area
+- id: mean_area
+  component: basic
+  status: wired
+  judges: segmentation
+  direction: none
+  what: Mean object area
+- id: median_total_intensity
+  component: basic
+  status: wired
+  judges: aggregation
+  direction: none
+  what: Median per-cell summed intensity
+- id: mean_total_intensity
+  component: basic
+  status: wired
+  judges: aggregation
+  direction: none
+  what: Mean per-cell summed intensity
+- id: median_marker_coverage
+  component: basic + marker_distribution
+  status: wired
+  judges: image correction
+  direction: weakly high
+  what: Median fraction of cells above the coverage threshold
+- id: min_marker_coverage
+  component: basic
+  status: wired
+  judges: image correction
+  direction: weakly high
+  what: Worst marker's coverage
+- id: median_marker_mean
+  component: marker_distribution
+  status: wired
+  judges: image correction
+  direction: none
+  what: Median per-marker mean intensity
+- id: median_marker_cv
+  component: marker_distribution
+  status: wired
+  judges: normalization
+  direction: ambiguous
+  what: Median per-marker coefficient of variation
+- id: median_marker_zero_fraction
+  component: marker_distribution
+  status: wired
+  judges: image correction
+  direction: weakly low
+  what: Fraction of entries at or below the zero threshold
+- id: mean_marker_zero_fraction
+  component: marker_distribution
+  status: wired
+  judges: image correction
+  direction: weakly low
+  what: Fraction of entries at or below the zero threshold
+- id: mean_marker_coverage
+  component: marker_distribution
+  status: wired
+  judges: image correction
+  direction: weakly high
+  what: Mean per-marker detection rate
+- id: median_marker_dynamic_range
+  component: marker_distribution
+  status: wired
+  judges: image correction
+  direction: weakly high
+  what: Median per-marker q99 minus q01
+- id: raw_total_cv
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: none
+  what: CV of per-cell total intensity before normalization
+- id: normalized_total_cv
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: low
+  what: CV of per-cell total intensity after normalization
+- id: total_cv_ratio_norm_over_raw
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: low
+  what: Compression of total-intensity spread achieved
+- id: median_raw_total_intensity
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: none
+  what: Median raw per-cell total
+- id: median_normalized_total_intensity
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: none
+  what: Median normalized per-cell total
+- id: median_marker_variance_ratio_norm_over_raw
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: none
+  what: Per-marker variance change under normalization
+- id: median_cell_marker_rank_correlation
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: high
+  what: Preservation of within-cell marker ranks
+  note: 'Always 1.0: every implemented normalization is monotonic per cell'
+- id: mean_cell_marker_rank_correlation
+  component: normalization_diagnostics
+  status: wired
+  judges: normalization
+  direction: high
+  what: Preservation of within-cell marker ranks
+  note: 'Always 1.0: every implemented normalization is monotonic per cell'
+- id: silhouette_cell_type
+  component: sprotmetrics, unwired
+  status: available
+  judges: normalization
+  direction: high
+  needs: obs['cell_type']
+  what: Cluster separability of annotated cell types
+- id: dapi_positive_ratio
+  component: segmentation_quality
+  status: wired
+  judges: segmentation
+  direction: high
+  needs: nuclear marker names (auto-detected from DNA/DAPI/Hoechst)
+  what: Fraction of objects containing nuclear signal (Otsu on the nuclear channels)
+- id: replicate_correlation
+  component: segmentation_quality
+  status: wired
+  judges: segmentation, normalization
+  direction: high
+  needs: which markers are replicates
+  what: Agreement between nuclear stains repeated across imaging cycles
+- id: median_replicate_cv
+  component: segmentation_quality
+  status: wired
+  judges: segmentation
+  direction: low
+  needs: which markers are replicates
+  what: Per-cell spread across the repeated nuclear stains
+- id: mutually_exclusive_coexpression_ratio
+  component: segmentation_quality
+  status: wired
+  judges: segmentation, image correction
+  direction: low
+  needs: mutually exclusive marker pairs (NaN when unset)
+  what: Cells co-positive for incompatible lineage markers, over cells positive for either
+- id: spillover_ratio
+  component: segmentation_quality
+  status: wired
+  judges: segmentation
+  direction: low
+  what: Intensity in negative cells adjacent to a positive cell vs non-adjacent negative cells
+- id: variance_explained_by_covariate_counts
+  component: technical_covariates
+  status: wired
+  judges: aggregation
+  direction: low
+  needs: obs['area']
+  what: Mean R2 of expression on cell area, counts layer
+- id: max_marker_variance_explained_by_covariate_counts
+  component: technical_covariates
+  status: wired
+  judges: aggregation
+  direction: low
+  needs: obs['area']
+  what: Worst single marker's R2 on cell area, counts layer
+- id: covariate_pc_correlation_counts
+  component: technical_covariates
+  status: wired
+  judges: aggregation
+  direction: low
+  needs: obs['area']
+  what: Mean |correlation| of leading PCs with cell area, counts layer
+- id: variance_explained_by_covariate_normalized
+  component: technical_covariates
+  status: wired
+  judges: normalization
+  direction: low
+  needs: obs['area']
+  what: Mean R2 of expression on cell area, normalized layer
+- id: max_marker_variance_explained_by_covariate_normalized
+  component: technical_covariates
+  status: wired
+  judges: normalization
+  direction: low
+  needs: obs['area']
+  what: Worst single marker's R2 on cell area, normalized layer
+- id: covariate_pc_correlation_normalized
+  component: technical_covariates
+  status: wired
+  judges: normalization
+  direction: low
+  needs: obs['area']
+  what: Mean |correlation| of leading PCs with cell area, normalized layer
+- id: mean_variance_correlation
+  component: technical_covariates
+  status: wired
+  judges: normalization
+  direction: low
+  what: Dependence of per-marker variance on per-marker mean
+- id: marker_variance_evenness
+  component: technical_covariates
+  status: wired
+  judges: normalization
+  direction: high
+  what: Shannon entropy of per-marker variance shares
+- id: median_rel_sni
+  component: signal_background
+  status: wired
+  judges: image correction, segmentation
+  direction: high
+  what: Area between the sorted per-cell intensity curve and a rank-matched proximal-background curve
+- id: min_rel_sni
+  component: signal_background
+  status: wired
+  judges: image correction
+  direction: high
+  what: Worst marker's signal integral
+- id: median_intracell_coverage
+  component: signal_background
+  status: wired
+  judges: image correction
+  direction: high
+  what: Fraction of own pixels above threshold in the brightest 5% of cells
+- id: median_signal_to_background_ratio
+  component: signal_background
+  status: wired
+  judges: image correction
+  direction: high
+  what: Mean intensity inside masks over mean in the surrounding ring
+- id: median_cellular_specificity
+  component: signal_background
+  status: wired
+  judges: image correction
+  direction: high
+  what: Positive pixels inside masks as a share of positive pixels inside plus in the ring
+- id: median_marker_gini
+  component: signal_background
+  status: wired
+  judges: marker characterisation
+  direction: none
+  what: Gini coefficient of per-cell intensity, per marker
+- id: signal_drop_on_aggregation
+  component: sprotmetrics, unwired
+  status: available
+  judges: aggregation
+  direction: low
+  what: Cells with positive pixels whose aggregated value falls to zero
+- id: nuclear_signal_containment
+  component: sprotmetrics, unwired
+  status: available
+  judges: segmentation
+  direction: high
+  what: Fraction of total nuclear signal falling inside any mask
+- id: marker_bimodality
+  component: sprotmetrics, unwired
+  status: available
+  judges: image correction, normalization
+  direction: high
+  what: Between-class over within-class variance of the Otsu split per marker
+- id: tile_cv
+  component: sprotmetrics, unwired
+  status: available
+  judges: image correction
+  direction: low
+  what: Variation of intensity across spatial tiles
+- id: clustering_stability
+  component: sprotmetrics, unwired
+  status: available
+  judges: all axes
+  direction: high
+  what: Stability of clustering under resampling
+- id: hpa_localisation_agreement
+  component: new component
+  status: candidate
+  judges: marker characterisation
+  direction: high
+  needs: HPA localisation priors (external)
+  what: Match between observed subcellular pattern and Human Protein Atlas priors
+- id: segmentation_vs_reference (dice, IoU, object F1, split/merge)
+  component: new component
+  status: blocked
+  judges: segmentation
+  direction: high
+  needs: reference segmentation masks
+  what: Direct agreement with reference masks
+  note: sprotmetrics has segmentation_agreement; needs datasets with ground-truth masks (TissueNet, Aleynick)
+- id: snr_per_protein
+  component: not adapted
+  status: not_adapting
+  judges: normalization
+  direction: high
+  what: Per-marker mean over standard deviation
+- id: cv_per_protein
+  component: not adapted
+  status: not_adapting
+  judges: normalization
+  direction: ambiguous
+  what: Per-marker coefficient of variation
+- id: dynamic_range_per_protein
+  component: not adapted
+  status: not_adapting
+  judges: image correction
+  direction: high
+  what: Per-marker max minus min
+- id: sparsity_per_protein
+  component: not adapted
+  status: not_adapting
+  judges: image correction
+  direction: low
+  what: Per-marker fraction of exact zeros
+- id: gene_pair_cosine_similarity / kl_compare_adata
+  component: not adapted
+  status: not_adapting
+  judges: aggregation
+  direction: n/a
+  what: Similarity between two aggregation methods' outputs
+- id: variance_explained_by_covariates (total_counts, pct_mito, batch)
+  component: not adapted
+  status: not_adapting
+  judges: normalization
+  direction: low
+  needs: obs total_counts, pct_mito, batch
+  what: Variance explained by single-cell technical covariates
+- id: CellSegmentationEvaluator score
+  component: new component
+  status: candidate
+  judges: segmentation
+  direction: high
+  what: Reference-free segmentation quality combined by PCA (Chen & Murphy 2023)
+  link: https://pypi.org/project/CellSegmentationEvaluator/
+  note: Candidate for sprotmetrics
+- id: ESQmodel entropy score
+  component: new component
+  status: candidate
+  judges: segmentation
+  direction: high
+  needs: cell-type prior
+  what: Bayesian segmentation quality from expression plus cell-type prior (Lee & Roth 2024)
+  link: https://doi.org/10.1093/bioinformatics/btad783
+  note: 'Slow: up to 1–2 h per image'
+- id: nuclear_enrichment / localisation_agreement
+  component: sprotmetrics, unwired
+  status: available
+  judges: segmentation, aggregation
+  direction: high
+  needs: nucleus mask; expected localisation
+  what: Nucleus vs rest-of-cell intensity per marker; match to expected localisation
+  note: Blocked on nucleus mask output
