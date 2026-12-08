@@ -29,8 +29,23 @@ references:
 arguments:
   - name: --diameter
     type: double
-    default: 30.0
-    description: "Cell diameter in pixels. Images are rescaled so cells are ~30 px. Set to 0 to skip rescaling."
+    description: |
+      Object diameter in pixels; images are rescaled so objects are ~30 px.
+      Overrides the µm arguments below. Set to 0 to skip rescaling. If unset,
+      the diameter comes from `--cell_diameter_um` or `--nucleus_diameter_um`
+      and `--pixel_size_um`, and without a pixel size it is 30 px.
+  - name: --cell_diameter_um
+    type: double
+    default: 10.0
+    description: |
+      Expected whole-cell diameter in µm, used when a membrane channel is
+      given (whole-cell masks). Converted with `--pixel_size_um`.
+  - name: --nucleus_diameter_um
+    type: double
+    default: 7.0
+    description: |
+      Expected nucleus diameter in µm, used when only the nuclear channel is
+      segmented. Converted with `--pixel_size_um`.
   - name: --flow_threshold
     type: double
     default: 0.0

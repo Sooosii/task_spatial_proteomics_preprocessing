@@ -242,6 +242,55 @@ carried across.
   in `src/api`, are stored as one collection. The components run in Docker,
   or with `--engine native` in the script's own environment.
 
+### Segmentation groundwork
+
+* The segmentation API takes `--pixel_size_um`. `run_benchmark` passes it to
+  the image-derived methods from a new `--pixel_size_um` argument, which the
+  dataset scripts write to each state.yaml. `check_store` derives it from
+  `micrometers_per_unit` and the image's own pixel scale, because the attr is
+  the size of a coordinate unit: the MACSima stores keep micrometres as their
+  unit and scale pixels by 0.17, so the attr alone would say 1 µm.
+  `sddb_to_dataset.convert` and `mibi_tonic.py` take an optional pixel size.
+* `cellpose_segmentation` and `cellposev4_segmentation` take
+  `--cell_diameter_um` (default 10) and `--nucleus_diameter_um` (default 7),
+  used for whole-cell and nuclear masks respectively and converted with the
+  pixel size. `--diameter` in pixels has no default any more and overrides
+  them; without a pixel size the diameter stays 30 px, so results only change
+  on datasets that have one. **This changes the Cellpose results** once the
+  datasets are re-published with a pixel size. Both Cellpose versions rescale
+  the image by 30 px / diameter, so the new diameters also change their cost:
+  on exemplar-001 (0.65 µm/px), which now has membrane markers, cells become
+  about 15 px instead of 30, and both methods upsample about 2x per axis
+  (about 4x the pixels, where Cellpose-SAM previously did not rescale at all);
+  on the MACSima crops (0.17 µm/px) cells become about 59 px and nuclei about
+  41 px, and the image is downsampled instead.
+* New optional `--output_nucleus_labels`: methods that segment nuclei write
+  them with the ids of their cells, and `watershed_expand_segmentation` writes
+  its nuclei from before the expansion. Methods without nuclei (whole-cell
+  Cellpose, binning, the reference labels) write an all-zero mask, since Viash
+  fails a run whose requested output is missing; `has_nucleus_labels` and
+  `objects` in the metadata JSON say which case applies. `run_benchmark`
+  carries it in the state as `output_nucleus_labels`; no metric reads it yet.
+* New `--expansion_um` on every segmentation method grows nuclear masks into
+  approximate cells, a distance in µm, so any nuclear method can be compared
+  with the whole-cell ones and swept through `--method_parameters_yaml`.
+  Methods that already return whole cells refuse it.
+* New metric component `segmentation_agreement` scores the masks against the
+  dataset's reference labels with `sprotmetrics.segmentation_agreement`:
+  `object_f1_at_iou_50` (with its precision and recall),
+  `object_f1_at_iou_25`, `foreground_dice`, `merge_rate` and `split_rate`.
+  It reports NaN on stores without labels, refuses labels on another pixel
+  grid, and runs in `run_benchmark` for every chain. Only the two object F1
+  ids are in the `sprotmetrics` 0.1.0 registry; the other five are reported
+  as `unregistered`, so `compare_axis.py` leaves them out unless given
+  `--include-unregistered`, and the score file carries no direction for
+  `merge_rate` and `split_rate` (lower is better, as the component config
+  says).
+* exemplar-001's panel names `ECAD,CD45` as membrane markers, so the Cellpose
+  methods segment whole cells there. `src/workflows/run_benchmark/test.sh`
+  passes `SEGMENTATION_NUCLEAR_MARKERS`, `MEMBRANE_MARKERS` and
+  `PIXEL_SIZE_UM`.
+
 ### Known gaps
 
 * exemplar-001 is stored in LaminDB. MIBI TONIC, the `from_lamin.yaml`

@@ -122,10 +122,11 @@ argument_groups:
         multiple: true
         default: [no_normalization, total_log1p_normalization, arcsinh_normalization]
 
-  - name: Segmentation channels
+  - name: Segmentation inputs
     description: |
-      Which image channels the image-derived segmentation methods read. Left
-      unset, they use channel 0 as the nuclear channel and no membrane channel.
+      Which image channels the image-derived segmentation methods read, and
+      the physical pixel size. Left unset, they use channel 0 as the nuclear
+      channel, no membrane channel and pixel-based defaults.
     arguments:
       - name: "--segmentation_nuclear_markers"
         type: string
@@ -145,6 +146,20 @@ argument_groups:
           Comma-separated membrane/cytoplasm marker names, for example
           `ECAD,CD45`. Used by the Cellpose methods for whole-cell masks;
           nuclear-only methods ignore it.
+      - name: "--pixel_size_um"
+        type: double
+        direction: input
+        required: false
+        description: |
+          Physical size of one pixel of the image, in µm. Passed to the
+          image-derived segmentation methods so that their physical-size
+          parameters (`*_um`) mean the same on every dataset. The dataset
+          scripts in `scripts/create_resources/` write it to each dataset's
+          state.yaml. Unset, the methods use their pixel defaults.
+
+          Not read from the store's `micrometers_per_unit` attr here, because
+          that is the size of one coordinate unit, and a pixel spans one unit
+          only when the image has no scale transform.
 
   - name: Method parameters
     arguments:
@@ -245,6 +260,7 @@ dependencies:
   - name: metrics_proteomics/marker_distribution
   - name: metrics_proteomics/normalization_diagnostics
   - name: metrics_proteomics/segmentation_quality
+  - name: metrics_proteomics/segmentation_agreement
   - name: metrics_proteomics/technical_covariates
   - name: metrics_proteomics/signal_background
 

@@ -258,7 +258,8 @@ def run(par: dict):
     _, nuc, _, channel_info = load_image_and_channels(par)
     labels = finalize_labels(segment_watershed(nuc, params))
 
-    write_outputs(par, labels, "watershed_txsim_segmentation", params, channel_info)
+    # Nuclear-only, so the labels are also the nucleus mask.
+    write_outputs(par, labels, "watershed_txsim_segmentation", params, channel_info, nuclei=labels)
 
 
 ## VIASH START

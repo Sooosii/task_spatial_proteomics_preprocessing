@@ -34,8 +34,24 @@ arguments:
     description: "Built-in Cellpose model: cyto, cyto2, cyto3 or nuclei."
   - name: --diameter
     type: double
-    default: 30.0
-    description: "Expected cell diameter in pixels. Set to 0 to let the size model estimate it."
+    description: |
+      Expected object diameter in pixels. Overrides the µm arguments below.
+      Set to 0 to let the size model estimate it. If unset, the diameter comes
+      from `--cell_diameter_um` or `--nucleus_diameter_um` and
+      `--pixel_size_um`, and without a pixel size it is 30 px.
+  - name: --cell_diameter_um
+    type: double
+    default: 10.0
+    description: |
+      Expected whole-cell diameter in µm, used when a membrane channel is
+      given (whole-cell masks). Converted with `--pixel_size_um`.
+  - name: --nucleus_diameter_um
+    type: double
+    default: 7.0
+    description: |
+      Expected nucleus diameter in µm, used when only the nuclear channel is
+      segmented (`--model_type nuclei`, or no `--membrane_markers`).
+      Converted with `--pixel_size_um`.
   - name: --batch_size
     type: integer
     default: 8

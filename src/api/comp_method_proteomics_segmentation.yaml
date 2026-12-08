@@ -19,6 +19,15 @@ info:
       each is rescaled to its 1st-99.8th percentile range and the results are
       max-projected into one channel. Otherwise `--nuclei_channel` selects the
       nuclear channel by index.
+
+      `--pixel_size_um` gives the physical size of a pixel. Methods whose
+      parameters have a physical meaning, such as an expected cell diameter,
+      take them in µm and convert them with it. Without it they fall back to
+      their pixel defaults.
+
+      Nuclear-only methods can also write their masks to
+      `--output_nucleus_labels`, and `--expansion_um` grows those nuclei into
+      approximate cells. A nucleus keeps the id of the cell it belongs to.
 arguments:
   - name: "--input_image"
     type: file
@@ -77,12 +86,48 @@ arguments:
       Comma-separated membrane/cytoplasm marker names, for example
       `ECAD,CD45,PanCK`. Used only by methods that segment whole cells from a
       boundary channel (Cellpose, Cellpose-SAM); nuclear-only methods ignore it.
+  - name: "--pixel_size_um"
+    type: double
+    direction: input
+    required: false
+    description: |
+      Physical size of one pixel of the input image, in µm. Lets methods take
+      physical sizes (`*_um` arguments) instead of pixel counts, so that one
+      parameter value means the same on datasets imaged at different
+      resolutions. Without it, methods use their pixel defaults, except
+      `--expansion_um`, which has no pixel equivalent and fails instead.
+      Methods without physical-size parameters ignore it.
+  - name: "--expansion_um"
+    type: double
+    direction: input
+    required: false
+    default: 0
+    description: |
+      Grow every nucleus by this distance, in µm, without merging neighbours
+      (`skimage.segmentation.expand_labels`), and report the grown masks as
+      the cells. The unexpanded nuclei go to `--output_nucleus_labels`. Needs
+      `--pixel_size_um`, and only applies to methods that segment nuclei: a
+      method that already returns whole cells refuses it. 0 leaves the masks
+      unchanged.
   - name: "--output_labels"
     example: segmentation_labels.npy
     type: file
     direction: output
     required: true
     description: "Output segmentation label image as a numpy array."
+  - name: "--output_nucleus_labels"
+    example: segmentation_nucleus_labels.npy
+    type: file
+    direction: output
+    required: false
+    description: |
+      Nucleus label image, int32 like `--output_labels`, with each nucleus
+      carrying the id of its cell in `--output_labels` and 0 elsewhere.
+      Only methods that know where the nuclei are fill it: nuclear-only
+      methods, with or without `--expansion_um`, and methods that segment
+      nuclei on their way to whole cells. Methods that return whole cells
+      without a nuclear mask write it all zero, since a requested output must
+      exist; `has_nucleus_labels` in the metadata JSON tells the two apart.
   - name: "--output_metadata"
     example: segmentation_metadata.json
     type: file

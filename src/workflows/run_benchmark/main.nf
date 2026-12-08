@@ -143,12 +143,17 @@ workflow run_wf {
           if (state.membrane_markers) {
             args.membrane_markers = state.membrane_markers
           }
+          if (state.pixel_size_um) {
+            args.pixel_size_um = state.pixel_size_um
+          }
         }
         args + state.current_method_args
       },
       toState: { id, out_dict, state, comp ->
         recordStep(state, "segmentation", id) + [
           output_labels: out_dict.output_labels,
+          // all zero when the method has no nucleus mask; the metadata says which
+          output_nucleus_labels: out_dict.output_nucleus_labels,
           output_segmentation_metadata: out_dict.output_metadata
         ]
       }
@@ -244,6 +249,7 @@ workflow run_wf {
     marker_distribution,
     normalization_diagnostics,
     segmentation_quality,
+    segmentation_agreement,
     technical_covariates,
     signal_background
   ]
@@ -266,6 +272,21 @@ workflow run_wf {
             input_qc: state.output_qc,
             dilation_iterations: state.dilation_iterations
           ]
+        }
+
+        // scores the masks against the dataset's own labels; NaN without them
+        if (comp.config.name == "segmentation_agreement") {
+          def args = [
+            input_labels: state.output_labels,
+            input_zarr: state.input_zarr
+          ]
+          if (state.labels_key) {
+            args.labels_key = state.labels_key
+          }
+          if (state.image_key) {
+            args.image_key = state.image_key
+          }
+          return args
         }
 
         def args = [input: state.output_normalization]

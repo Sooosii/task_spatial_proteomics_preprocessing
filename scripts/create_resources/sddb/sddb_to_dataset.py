@@ -222,11 +222,14 @@ def convert(store: Path, output: Path, *, image_element: str | None = None,
             labels_element: str | None = None, crop: int = 0, crop_output: Path | None = None,
             keep_all_channels: bool = False, drop_suffix=DEFAULT_DROP_SUFFIX,
             drop_exact=DEFAULT_DROP_EXACT, drop_prefix=DEFAULT_DROP_PREFIX,
-            skip_alignment_check: bool = False, attrs: dict | None = None) -> list[Path]:
+            skip_alignment_check: bool = False, attrs: dict | None = None,
+            pixel_size_um: float | None = None) -> list[Path]:
     """Convert `store` to `output` (and an NxN crop if `crop`), returning the paths written.
 
     `attrs` is dataset metadata added to the attrs of every store written, next
-    to the conversion provenance in `sddb_conversion`.
+    to the conversion provenance in `sddb_conversion`. `pixel_size_um`, the
+    physical size of a source pixel, sets `attrs['micrometers_per_unit']`
+    through the source's own pixel scale, as `dataset_store.crop_store` does.
     """
     import spatialdata as sd
 
@@ -275,9 +278,14 @@ def convert(store: Path, output: Path, *, image_element: str | None = None,
         out = crop_output or output.with_name(output.name.split(".")[0] + f"_crop{crop}.zarr")
         outputs.append((out, y0, x0, crop, crop, f"crop{crop}"))
 
+    attrs = dict(attrs or {})
+    if pixel_size_um is not None:
+        unit_per_pixel = float(np.sqrt(abs(np.linalg.det(image_grid.affine[:2, :2]))))
+        attrs["micrometers_per_unit"] = round(pixel_size_um / unit_per_pixel, 6)
+
     for path, y0, x0, h, w, label in outputs:
         transform = window_transform(image_grid, y0, x0)
-        store_attrs = {**(attrs or {}), "sddb_conversion": {**provenance, "window_yx": [y0, x0, h, w]}}
+        store_attrs = {**attrs, "sddb_conversion": {**provenance, "window_yx": [y0, x0, h, w]}}
         write_store(path, image[:, y0 : y0 + h, x0 : x0 + w], markers,
                     labels[y0 : y0 + h, x0 : x0 + w], transform, cs, store_attrs)
         if reference is not None:

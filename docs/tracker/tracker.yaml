@@ -22,19 +22,28 @@ methods:
 - id: nucleus-mask-output
   stage: infrastructure
   name: Nucleus mask output
-  status: todo
+  status: done
   priority: T1
   source: new
   from: src/api/comp_method_proteomics_segmentation.yaml
-  detail: Segmentation writes one label image; nuclear_enrichment and morphology QC need nucleus labels too
+  detail: --output_nucleus_labels, carried in the workflow state; no metric reads it yet
+  owner: null
+- id: pixel-size-to-segmentation
+  stage: infrastructure
+  name: Pixel size for segmentation
+  status: done
+  priority: T1
+  source: new
+  from: src/api/comp_method_proteomics_segmentation.yaml
+  detail: --pixel_size_um from each state.yaml; Cellpose diameters in µm. StarDist and the watershed methods still take pixels
   owner: null
 - id: panel-config-per-dataset
   stage: infrastructure
   name: Panel config per dataset
-  status: todo
+  status: in_progress
   priority: T1
   source: new
-  detail: Nuclear markers, replicate DNA channels, mutually exclusive pairs, expected compartment per marker
+  detail: 'Done: nuclear, replicate DNA, membrane, exclusive pairs, pixel size. Missing: TONIC panel, expected compartment per marker'
   owner: null
 - id: process-datasets-workflow
   stage: infrastructure
@@ -289,11 +298,11 @@ methods:
 - id: nuclear-expansion-post-step
   stage: segmentation
   name: Nuclear expansion post-step
-  status: todo
+  status: done
   priority: T1
   source: new
   from: scikit-image
-  detail: expand_labels by a distance in µm, applied to any nuclear mask
+  detail: --expansion_um on every nuclear method, sweepable through --method_parameters_yaml
   owner: null
 - id: cellsam
   stage: segmentation
@@ -1131,13 +1140,13 @@ metrics:
   needs: HPA localisation priors (external)
   what: Match between observed subcellular pattern and Human Protein Atlas priors
 - id: segmentation_vs_reference (dice, IoU, object F1, split/merge)
-  component: new component
-  status: blocked
+  component: segmentation_agreement
+  status: wired
   judges: segmentation
   direction: high
   needs: reference segmentation masks
   what: Direct agreement with reference masks
-  note: sprotmetrics has segmentation_agreement; needs datasets with ground-truth masks (TissueNet, Aleynick)
+  note: NaN on datasets without labels; only MIBI TONIC has them so far, and if they come from Mesmer a future Mesmer method is scored partly against itself
 - id: snr_per_protein
   component: not adapted
   status: not_adapting
@@ -1199,4 +1208,4 @@ metrics:
   direction: high
   needs: nucleus mask; expected localisation
   what: Nucleus vs rest-of-cell intensity per marker; match to expected localisation
-  note: Blocked on nucleus mask output
+  note: Nucleus mask now available from the segmentation step; not wired yet
