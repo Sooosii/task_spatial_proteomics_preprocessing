@@ -121,7 +121,7 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 
 
 | Status | Method | Priority | Source | Owner | Notes |
 |---|---|---|---|---|---|
-| 🚧 In progress | 99th percentile clip + min-max | T1 | to write | @Sooosii | IMC/SPACEc default |
+| 🚧 In progress | [99th percentile clip + min-max](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/13) | T1 | to write | @Sooosii | IMC/SPACEc default |
 | 🚧 In progress | [CLR](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2) | T1 | to write | @Sooosii | Per-cell centred log-ratio of raw intensities |
 | 🚧 In progress | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | to write | @Sooosii | Per marker per image; optional double z-score; PR #6: per marker across all cells of the input, after log1p |
 | ⬜ To do | arcsinh cofactor variants | T1 | to write | @Sooosii | Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets |

@@ -624,6 +624,7 @@ methods:
   status: in_progress
   priority: T1
   source: new
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/13
   detail: IMC/SPACEc default
   owner: Sooosii
 - id: normalize-by-area
