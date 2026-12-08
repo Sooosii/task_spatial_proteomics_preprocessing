@@ -18,7 +18,7 @@ To change anything, edit [`tracker.yaml`](tracker.yaml) in a pull request and ru
 | [Controls](#controls) | `██████████░░░░░░░░░░` | 2 | 0 | 2 | 0 |
 | [Aggregation](#aggregation) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
 | [Quality control](#quality-control) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
-| [Normalization](#normalization) | `████░░░░░░░░░░░░░░░░` | 3 | 0 | 13 | 2 |
+| [Normalization](#normalization) | `████▒▒▒▒░░░░░░░░░░░░` | 3 | 3 | 11 | 2 |
 
 Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 wired into the workflow, 7 available in sprotmetrics but not wired ([details](#metrics)).
 
@@ -121,14 +121,15 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 
 
 | Status | Method | Priority | Source | Owner | Notes |
 |---|---|---|---|---|---|
-| ⬜ To do | 99th percentile clip + min-max | T1 | to write |  | IMC/SPACEc default |
-| ⬜ To do | arcsinh cofactor variants | T1 | to write |  | Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets |
+| 🚧 In progress | 99th percentile clip + min-max | T1 | to write | @Sooosii | IMC/SPACEc default |
+| 🚧 In progress | [CLR](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2) | T1 | to write | @Sooosii | Per-cell centred log-ratio of raw intensities |
+| 🚧 In progress | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | to write | @Sooosii | Per marker per image; optional double z-score; PR #6: per marker across all cells of the input, after log1p |
+| ⬜ To do | arcsinh cofactor variants | T1 | to write | @Sooosii | Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets |
 | ⬜ To do | ComBat | T1 | copy from openproblems: `task_cyto_batch_integration combat` |  | Multi-slide only |
 | ⬜ To do | [cyCombine](https://doi.org/10.1038/s41467-022-29383-5) | T1 | copy from openproblems: `task_cyto_batch_integration cycombine` |  | SOM clusters then ComBat; multi-slide |
 | ⬜ To do | flowVS cofactor selection | T1 | to write |  | Per-channel cofactor by Bartlett's statistic |
-| ⬜ To do | Normalize by area | T1 | copy from openproblems: `task_ist_preprocessing normalize_by_volume` |  | Divide by area scaled to median |
+| ⬜ To do | Normalize by area | T1 | copy from openproblems: `task_ist_preprocessing normalize_by_volume` | @Sooosii | Divide by area scaled to median |
 | ⬜ To do | [UniFORM](https://doi.org/10.1101/2024.12.06.626879) | T1 | to write: `GitHub kunlunW/UniFORM` |  | Histogram landmark registration across slides |
-| ⬜ To do | z-score | T1 | to write |  | Per marker per image; optional double z-score |
 | ⬜ To do | fastMNN | T2 | to write: `R batchelor` |  | MNN batch correction from the IMC protocol |
 | ⬜ To do | [GammaGateR](https://doi.org/10.1093/bioinformatics/btae356) | T2 | to write: `R` |  | Positivity probabilities per slide and channel |
 | ⬜ To do | Harmony | T2 | copy from openproblems: `task_cyto_batch_integration harmonypy` |  | Embedding-level batch correction |

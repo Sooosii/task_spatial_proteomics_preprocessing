@@ -590,7 +590,7 @@ methods:
   priority: T1
   source: new
   detail: Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets
-  owner: null
+  owner: Sooosii
 - id: flowvs-cofactor-selection
   stage: normalization
   name: flowVS cofactor selection
@@ -602,19 +602,30 @@ methods:
 - id: z-score
   stage: normalization
   name: z-score
-  status: todo
+  status: in_progress
   priority: T1
   source: new
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6
   detail: Per marker per image; optional double z-score
-  owner: null
+  note: "PR #6: per marker across all cells of the input, after log1p"
+  owner: Sooosii
+- id: clr
+  stage: normalization
+  name: CLR
+  status: in_progress
+  priority: T1
+  source: new
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2
+  detail: Per-cell centred log-ratio of raw intensities
+  owner: Sooosii
 - id: 99th-percentile-clip-min-max
   stage: normalization
   name: 99th percentile clip + min-max
-  status: todo
+  status: in_progress
   priority: T1
   source: new
   detail: IMC/SPACEc default
-  owner: null
+  owner: Sooosii
 - id: normalize-by-area
   stage: normalization
   name: Normalize by area
@@ -623,7 +634,7 @@ methods:
   source: copy
   from: task_ist_preprocessing normalize_by_volume
   detail: Divide by area scaled to median
-  owner: null
+  owner: Sooosii
 - id: uniform
   stage: normalization
   name: UniFORM
