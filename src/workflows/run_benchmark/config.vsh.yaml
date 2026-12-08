@@ -97,7 +97,7 @@ argument_groups:
       - name: "--image_correction_methods"
         type: string
         multiple: true
-        default: [no_image_correction, basic_image_correction, flatfield_image_correction]
+        default: [no_image_correction, basic_image_correction, flatfield_image_correction, clahe_image_correction]
       - name: "--segmentation_methods"
         type: string
         multiple: true
@@ -223,6 +223,7 @@ dependencies:
   - name: methods_image_correction/no_image_correction
   - name: methods_image_correction/basic_image_correction
   - name: methods_image_correction/flatfield_image_correction
+  - name: methods_image_correction/clahe_image_correction
   - name: methods_proteomics_segmentation/basic_threshold_segmentation
   - name: methods_proteomics_segmentation/watershed_expand_segmentation
   - name: methods_proteomics_segmentation/reference_segmentation
