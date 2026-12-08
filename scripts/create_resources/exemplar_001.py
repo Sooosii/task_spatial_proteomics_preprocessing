@@ -57,10 +57,12 @@ ATTRS = {
 }
 
 # run_benchmark's panel arguments, written to the state.yaml: DNA is restained in each cycle,
-# and these lineage markers should not be co-expressed by one cell
+# ECAD and CD45 outline epithelial and immune cell membranes for whole-cell segmentation, and
+# these lineage markers should not be co-expressed by one cell
 PANEL = {
     "nuclear_markers": "DNA_6,DNA_7,DNA_8",
     "segmentation_nuclear_markers": "DNA_6",
+    "membrane_markers": "ECAD,CD45",
     "exclusive_pairs": "ECAD:CD45,ECAD:CD11B,SMA:CD45",
 }
 

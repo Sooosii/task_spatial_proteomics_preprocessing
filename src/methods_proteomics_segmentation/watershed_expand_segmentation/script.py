@@ -1,12 +1,10 @@
-import json
-
 import numpy as np
 from scipy import ndimage as ndi
 from skimage.filters import gaussian, threshold_otsu
 from skimage.feature import peak_local_max
 from skimage.measure import label
 from skimage.morphology import binary_closing, disk
-from skimage.segmentation import watershed, expand_labels, relabel_sequential
+from skimage.segmentation import expand_labels, watershed
 
 
 def _nuclear_threshold(values: np.ndarray, method: str, quantile: float) -> float:
@@ -55,8 +53,6 @@ def run(par: dict):
     hole_area = int(par.get("hole_area", 64))
     seed_min_distance = int(par.get("seed_min_distance", 5))
     expansion_distance = int(par.get("expansion_distance", 5))
-    output_labels = par["output_labels"]
-    output_metadata = par.get("output_metadata")
 
     # Selects the nuclear channel by marker name when --nuclear_markers is set,
     # and by --nuclei_channel otherwise.
@@ -79,40 +75,32 @@ def run(par: dict):
     labels = watershed(-distance, markers=markers, mask=mask).astype(np.int32)
     labels = remove_small_objects(labels, min_size=min_area).astype(np.int32)
 
-    if expansion_distance > 0 and labels.max() > 0:
-        labels = expand_labels(labels, distance=expansion_distance).astype(np.int32)
-
     # Dropping small objects from a *label* image leaves holes in the numbering
     # (e.g. max label 7202 for only 6848 surviving objects). Downstream
     # aggregation counts unique labels, so renumber to a gapless 1..n range and
-    # keep max(labels) == n_objects a usable invariant.
-    labels, _, _ = relabel_sequential(labels)
-    labels = labels.astype(np.int32)
+    # keep max(labels) == n_objects a usable invariant. Renumbering before the
+    # expansion keeps each nucleus's id equal to its cell's: expansion only
+    # grows labels, it never drops one.
+    nuclei = finalize_labels(labels)
 
-    np.save(output_labels, labels)
-
-    if output_metadata:
-        n_objects = int(labels.max())
-        with open(output_metadata, "w") as f:
-            json.dump(
-                {
-                    "method": "watershed_expand_segmentation",
-                    "nuclei_channel": nuclei_channel,
-                    "input_channels": channel_info,
-                    "threshold_method": str(threshold_method).lower(),
-                    "threshold_quantile": threshold_quantile,
-                    "threshold_value": thr,
-                    "smoothing_sigma": smoothing_sigma,
-                    "min_area": min_area,
-                    "hole_area": hole_area,
-                    "seed_min_distance": seed_min_distance,
-                    "expansion_distance": expansion_distance,
-                    "n_objects": n_objects,
-                    "labels_shape": list(labels.shape),
-                },
-                f,
-                indent=2,
-            )
+    params = {
+        "nuclei_channel": nuclei_channel,
+        "threshold_method": str(threshold_method).lower(),
+        "threshold_quantile": threshold_quantile,
+        "threshold_value": thr,
+        "smoothing_sigma": smoothing_sigma,
+        "min_area": min_area,
+        "hole_area": hole_area,
+        "seed_min_distance": seed_min_distance,
+        "expansion_distance": expansion_distance,
+    }
+    if expansion_distance > 0 and nuclei.max() > 0:
+        cells = expand_labels(nuclei, distance=expansion_distance).astype(np.int32)
+        write_outputs(par, cells, "watershed_expand_segmentation", params, channel_info,
+                      nuclei=nuclei, objects="expanded nuclei")
+    else:
+        # nothing to expand: the nuclei are the objects, and --expansion_um may grow them
+        write_outputs(par, nuclei, "watershed_expand_segmentation", params, channel_info, nuclei=nuclei)
 
 
 ## VIASH START
@@ -138,9 +126,11 @@ import sys  # noqa: E402
 
 sys.path.append(meta["resources_dir"])
 from segmentation_utils import (  # noqa: E402
+    finalize_labels,
     load_image_and_channels,
     remove_small_holes,
     remove_small_objects,
+    write_outputs,
 )
 
 if __name__ == "__main__":

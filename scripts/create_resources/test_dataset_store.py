@@ -108,6 +108,7 @@ def test_ometiff_conversion_writes_attrs_and_pixel_size(tmp_path):
     import spatialdata as sd
 
     assert sd.read_zarr(store).attrs["micrometers_per_unit"] == pytest.approx(0.65)
+    assert summary["pixel_size_um"] == pytest.approx(0.65)
 
 
 def make_sddb_store(path, *, string_ids=False):
@@ -156,6 +157,13 @@ def test_sddb_conversion_with_attrs(tmp_path, string_ids):
     assert attrs["sddb_conversion"]["dropped_channels"] == ["Au", "DNA_1_smoothed"]
     assert attrs["sddb_conversion"]["source_attrs"] == {"sddb_provenance": {"source": "fixture"}}
     assert list(attrs["sddb_conversion"]["window_yx"]) == [0, 0, 64, 64]
+    assert "micrometers_per_unit" not in attrs and summary["pixel_size_um"] is None
+
+    # with a pixel size, the store gets a physical scale and the state.yaml a pixel size
+    scaled = tmp_path / "scaled.spatialdata.zarr"
+    sddb_to_dataset.convert(source, scaled, attrs={**ATTRS, "segmentation_source": "author"}, pixel_size_um=0.39)
+    assert sd.read_zarr(scaled).attrs["micrometers_per_unit"] == pytest.approx(0.39)
+    assert dataset_store.check_store(scaled)["pixel_size_um"] == pytest.approx(0.39)
 
 
 def test_tissue_window_finds_the_brightest_block():
@@ -197,6 +205,8 @@ def test_crop_store_keeps_dtype_place_and_labels(tmp_path):
     written = sd.read_zarr(out)
     assert written.images["image"].dtype == np.uint16
     assert written.attrs["micrometers_per_unit"] == pytest.approx(1.0)  # the source unit is um
+    # ...so a pixel is 0.17 units, and the attr alone would say 1 um
+    assert summary["pixel_size_um"] == pytest.approx(0.17)
     y0, x0, h, w = result["window_yx"]
     assert written.attrs["crop_window_yx"] == [y0, x0, 32, 32]
 
@@ -220,6 +230,16 @@ def test_crop_store_without_size_keeps_the_whole_image(tmp_path):
     assert summary["image_shape"] == [4, 64, 64]
     assert summary["labels_key"] is None
     assert "micrometers_per_unit" not in sd.read_zarr(out).attrs
+    assert summary["pixel_size_um"] is None
+
+
+def test_run_state_carries_the_pixel_size_and_panel():
+    summary = {"dataset_id": "fixture", "image_key": "image", "labels_key": "cell", "pixel_size_um": 0.17}
+    state = dataset_store.run_state(summary, "lamin://x", {"nuclear_markers": "DAPI"})
+    assert state == {"id": "fixture", "input_zarr": "lamin://x", "image_key": "image", "labels_key": "cell",
+                     "pixel_size_um": 0.17, "nuclear_markers": "DAPI"}
+    state = dataset_store.run_state({**summary, "labels_key": None, "pixel_size_um": None}, "lamin://x", {})
+    assert "pixel_size_um" not in state and "labels_key" not in state
 
 
 def test_check_panel_refuses_unknown_keys_and_markers():

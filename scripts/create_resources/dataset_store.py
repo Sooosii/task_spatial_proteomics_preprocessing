@@ -85,9 +85,26 @@ def check_store(path: Path, image_key: str | None = None, labels_key: str | None
         "image_shape": list(image.shape),
         "markers": list(markers),
         "max_label": n_labels,
+        "pixel_size_um": pixel_size_um(sdata.attrs.get("micrometers_per_unit"), image_grid),
     }
     print(f">> {path} matches the dataset contract: {summary}", flush=True)
     return summary
+
+
+def pixel_size_um(micrometers_per_unit, image_grid) -> float | None:
+    """Physical size of one image pixel, or None when the store gives no physical scale.
+
+    `micrometers_per_unit` is the size of a coordinate unit, not of a pixel: a
+    MACSima store keeps micrometres as its unit and scales pixels by 0.17. The
+    pixel's size in units is the square root of the image transform's x/y
+    determinant, as in `crop_store`.
+    """
+    import numpy as np
+
+    if micrometers_per_unit is None:
+        return None
+    unit_per_pixel = float(np.sqrt(abs(np.linalg.det(np.asarray(image_grid.affine)[:2, :2]))))
+    return round(float(micrometers_per_unit) * unit_per_pixel, 6)
 
 
 def tissue_window(signal, size: int, step: int = 32) -> tuple[int, int]:
@@ -215,7 +232,8 @@ def publish(store: Path, summary: dict, description: str, *, dry_run: bool, pane
     panel = check_panel(panel or {}, summary["markers"])
     key = artifact_key(summary["dataset_id"])
     if dry_run:
-        print(f">> dry run: would store {store} as {key!r}, panel {panel}", flush=True)
+        print(f">> dry run: would store {store} as {key!r}, panel {panel}, "
+              f"pixel size {summary.get('pixel_size_um')} um", flush=True)
         return None
 
     helpers = lamin_helpers()
@@ -223,14 +241,26 @@ def publish(store: Path, summary: dict, description: str, *, dry_run: bool, pane
     artifact = helpers.save_artifact(store, key=key, description=description)
     uri = helpers.artifact_uri(artifact)
 
-    state = {"id": summary["dataset_id"], "input_zarr": uri, "image_key": summary["image_key"]}
-    if summary["labels_key"]:
-        state["labels_key"] = summary["labels_key"]
-    state.update(panel)
+    state = run_state(summary, uri, panel)
     state_file = store.parent / "state.yaml"
     state_file.write_text(yaml.safe_dump(state, sort_keys=False))
     print(f">> stored as {uri}\n>> wrote {state_file}", flush=True)
     return uri
+
+
+def run_state(summary: dict, uri: str, panel: dict) -> dict:
+    """The dataset's run_benchmark arguments, as written to its state.yaml.
+
+    The pixel size goes in next to the panel, so that the segmentation methods
+    get physical sizes without the workflow having to read the image transform.
+    """
+    state = {"id": summary["dataset_id"], "input_zarr": uri, "image_key": summary["image_key"]}
+    if summary["labels_key"]:
+        state["labels_key"] = summary["labels_key"]
+    if summary.get("pixel_size_um") is not None:
+        state["pixel_size_um"] = summary["pixel_size_um"]
+    state.update(panel)
+    return state
 
 
 def check_panel(panel: dict, markers: list[str]) -> dict:
