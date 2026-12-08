@@ -90,6 +90,96 @@ def check_store(path: Path, image_key: str | None = None, labels_key: str | None
     return summary
 
 
+def tissue_window(signal, size: int, step: int = 32) -> tuple[int, int]:
+    """Top-left (y, x) of the size x size window with the most `signal` (a 2D array)."""
+    import numpy as np
+
+    h, w = signal.shape
+    if h <= size and w <= size:
+        return 0, 0
+    size_y, size_x = min(size, h), min(size, w)
+    hb, wb = h // step, w // step
+    blocks = np.asarray(signal[: hb * step, : wb * step], dtype=np.float64)
+    blocks = blocks.reshape(hb, step, wb, step).sum(axis=(1, 3))
+    ky, kx = max(size_y // step, 1), max(size_x // step, 1)
+    sums = np.lib.stride_tricks.sliding_window_view(blocks, (ky, kx)).sum(axis=(2, 3))
+    by, bx = np.unravel_index(np.argmax(sums), sums.shape)
+    return int(by * step), int(bx * step)
+
+
+def crop_store(sdata, output: Path, *, size: int | None, attrs: dict, image_key: str | None = None,
+               labels_key: str | None = None, window_marker: str | None = None, drop_channels=(),
+               rename_channels: dict | None = None, pixel_size_um: float | None = None) -> dict:
+    """Write `sdata` in the task's format to `output`, cropped to a size x size window of tissue.
+
+    Reads lazily: only the `window_marker` channel is read in full, to choose the window with
+    the most signal; the image and labels are then read only inside the window. The image keeps
+    its dtype. The crop keeps its place in the slide (a translation, after the source's own
+    transform), in the coordinate system `global`. With `size=None` the whole image is kept.
+
+    `micrometers_per_unit` is set from `pixel_size_um` and the size of a pixel in the source's
+    coordinate system. Returns the window and the attrs written.
+    """
+    import numpy as np
+    import spatialdata as sd
+    from spatialdata.models import Image2DModel, Labels2DModel
+    from spatialdata_io import full_resolution, grid, pick_key
+
+    sys.path.insert(0, str(ROOT / "scripts" / "create_resources" / "sddb"))
+    from sddb_to_dataset import window_transform
+
+    image_key = pick_key(sdata.images, image_key, "image")
+    element = sdata.images[image_key]
+    image = full_resolution(element)
+    image = image.isel({d: 0 for d in image.dims if d not in ("c", "y", "x")}).transpose("c", "y", "x")
+    image_grid = grid(element)
+    rename_channels = rename_channels or {}
+    names = [str(c) for c in image.coords["c"].values]
+    keep = [i for i, n in enumerate(names) if n not in set(drop_channels)]
+    markers = [rename_channels.get(names[i], names[i]) for i in keep]
+
+    labels = labels_grid = None
+    if labels_key is not None:
+        labels_element = sdata.labels[labels_key]
+        labels = full_resolution(labels_element)
+        labels = labels.isel({d: 0 for d in labels.dims if d not in ("y", "x")}).transpose("y", "x")
+        labels_grid = grid(labels_element, image_grid.coordinate_system)
+        assert_same_grid(image_grid, labels_grid, image_key=image_key, labels_key=labels_key)
+
+    h, w = image.sizes["y"], image.sizes["x"]
+    if size is None:
+        y0, x0, ch, cw = 0, 0, h, w
+    else:
+        marker = window_marker if window_marker in names else names[0]
+        signal = np.asarray(image.isel(c=names.index(marker)).data)
+        y0, x0 = tissue_window(signal, size)
+        ch, cw = min(size, h), min(size, w)
+    window = dict(y=slice(y0, y0 + ch), x=slice(x0, x0 + cw))
+    crop = np.asarray(image.isel(c=keep, **window).data)
+    transform = window_transform(image_grid, y0, x0)
+
+    attrs = dict(attrs)
+    if pixel_size_um is not None:
+        unit_per_pixel = float(np.sqrt(abs(np.linalg.det(image_grid.affine[:2, :2]))))
+        attrs["micrometers_per_unit"] = round(pixel_size_um / unit_per_pixel, 6)
+    attrs["crop_window_yx"] = [y0, x0, ch, cw]
+
+    elements = {"images": {"image": Image2DModel.parse(
+        crop, dims=("c", "y", "x"), c_coords=markers, transformations={"global": transform})}}
+    if labels is not None:
+        labels_crop = np.asarray(labels.isel(**window).data)
+        if labels_crop.size and labels_crop.max() > np.iinfo(np.int32).max:
+            raise ValueError(f"Labels {labels_key!r} exceed the int32 range.")
+        elements["labels"] = {"cell": Labels2DModel.parse(
+            labels_crop.astype(np.int32), dims=("y", "x"), transformations={"global": transform})}
+
+    print(f">> {image_key!r} {tuple(image.shape)} {image.dtype} -> window y={y0} x={x0} {ch}x{cw}, "
+          f"{len(markers)} of {len(names)} channels" + (f", labels {labels_key!r}" if labels is not None else ""),
+          flush=True)
+    sd.SpatialData(**elements, attrs=attrs).write(output)
+    return {"window_yx": [y0, x0, ch, cw], "attrs": attrs}
+
+
 def make_parser(description: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
@@ -112,14 +202,20 @@ def artifact_key(dataset_id: str) -> str:
     return f"resources/{TASK}/datasets/{dataset_id}/{STORE_NAME}"
 
 
-def publish(store: Path, summary: dict, description: str, *, dry_run: bool) -> str | None:
+PANEL_KEYS = ("nuclear_markers", "segmentation_nuclear_markers", "membrane_markers", "exclusive_pairs")
+
+
+def publish(store: Path, summary: dict, description: str, *, dry_run: bool, panel: dict | None = None) -> str | None:
     """Store a checked dataset in LaminDB and write its state.yaml; returns its lamin:// uri.
 
-    Call `lamin_helpers().track(...)` before reading the inputs, so the run records them.
+    `panel` holds the dataset's run_benchmark panel arguments (PANEL_KEYS), which go into the
+    state.yaml so that a run over several datasets configures each one's metrics. Call
+    `lamin_helpers().track(...)` before reading the inputs, so the run records them.
     """
+    panel = check_panel(panel or {}, summary["markers"])
     key = artifact_key(summary["dataset_id"])
     if dry_run:
-        print(f">> dry run: would store {store} as {key!r}", flush=True)
+        print(f">> dry run: would store {store} as {key!r}, panel {panel}", flush=True)
         return None
 
     helpers = lamin_helpers()
@@ -130,7 +226,24 @@ def publish(store: Path, summary: dict, description: str, *, dry_run: bool) -> s
     state = {"id": summary["dataset_id"], "input_zarr": uri, "image_key": summary["image_key"]}
     if summary["labels_key"]:
         state["labels_key"] = summary["labels_key"]
+    state.update(panel)
     state_file = store.parent / "state.yaml"
     state_file.write_text(yaml.safe_dump(state, sort_keys=False))
     print(f">> stored as {uri}\n>> wrote {state_file}", flush=True)
     return uri
+
+
+def check_panel(panel: dict, markers: list[str]) -> dict:
+    """Fail on panel keys run_benchmark does not take, or on marker names the image lacks."""
+    unknown = set(panel) - set(PANEL_KEYS)
+    if unknown:
+        raise SystemExit(f"Unknown panel keys {sorted(unknown)}; expected some of {PANEL_KEYS}")
+    missing = []
+    for key, value in panel.items():
+        for item in str(value).split(","):
+            for name in item.split(":") if key == "exclusive_pairs" else [item]:
+                if name.strip() not in markers:
+                    missing.append(f"{key}: {name.strip()!r}")
+    if missing:
+        raise SystemExit(f"Panel names not among the markers: {missing}")
+    return {k: str(v) for k, v in panel.items()}

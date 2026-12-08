@@ -55,10 +55,10 @@ references:
 info:
   image: thumbnail.svg
   # No `test_resources` entry yet. Test resources are stored in LaminDB (the
-  # instance in .lamin/current_instance), as collections made by the scripts in
-  # scripts/create_test_resources/. Until those exist, the component tests build
-  # their own synthetic fixtures (src/testing/isp_fixtures.py). Pin each
-  # collection version here once it is stored:
+  # instance in .lamin/current_instance), one collection per dataset, made by
+  # scripts/create_test_resources/exemplar_001.py. Until the collection is
+  # stored, the component tests build their own synthetic fixtures
+  # (src/testing/isp_fixtures.py). Pin the collection version the script prints:
   #
   #   test_resources:
   #     - path: lamin://openproblems-bio/openproblems-staging/collection/<uid>

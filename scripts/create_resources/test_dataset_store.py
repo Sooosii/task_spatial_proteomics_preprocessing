@@ -82,7 +82,8 @@ def test_check_store_refuses_misaligned_labels(tmp_path):
 
 def test_publish_dry_run_stores_nothing(tmp_path):
     summary = {"dataset_id": "fixture", "image_key": "image", "labels_key": None}
-    assert dataset_store.publish(tmp_path / "x", summary, "Fixture", dry_run=True) is None
+    summary["markers"] = ["DAPI"]
+    assert dataset_store.publish(tmp_path / "x", summary, "Fixture", dry_run=True, panel={"nuclear_markers": "DAPI"}) is None
     assert not (tmp_path / "state.yaml").exists()
     assert dataset_store.artifact_key("fixture").endswith("/datasets/fixture/dataset.spatialdata.zarr")
 
@@ -155,3 +156,77 @@ def test_sddb_conversion_with_attrs(tmp_path, string_ids):
     assert attrs["sddb_conversion"]["dropped_channels"] == ["Au", "DNA_1_smoothed"]
     assert attrs["sddb_conversion"]["source_attrs"] == {"sddb_provenance": {"source": "fixture"}}
     assert list(attrs["sddb_conversion"]["window_yx"]) == [0, 0, 64, 64]
+
+
+def test_tissue_window_finds_the_brightest_block():
+    signal = np.zeros((256, 320))
+    signal[160:224, 96:160] = 1.0
+    y0, x0 = dataset_store.tissue_window(signal, 64, step=32)
+    assert (y0, x0) == (160, 96)
+    assert dataset_store.tissue_window(signal, 512) == (0, 0)
+
+
+def test_crop_store_keeps_dtype_place_and_labels(tmp_path):
+    import spatialdata as sd
+    from spatialdata.models import Image2DModel, Labels2DModel
+    from spatialdata.transformations import Scale
+
+    from spatialdata_io import grid, read_labels
+
+    # a store like the spatialdata-io MACSima output: uint16, a scaled, non-global coordinate system
+    image = (isp_fixtures.build_image() * 10).astype(np.uint16)
+    image = np.concatenate([image, image[:1]])
+    names = ["DAPI (1)", "DNA_2", "CD45", "ECAD", "DAPI_background"]
+    labels = isp_fixtures.build_labels()
+    scale = Scale([0.17, 0.17], axes=("x", "y"))
+    source = sd.SpatialData(
+        images={"OMAP_image": Image2DModel.parse(image, dims=("c", "y", "x"), c_coords=names,
+                                                 transformations={"OMAP": scale})},
+        labels={"masks": Labels2DModel.parse(labels, dims=("y", "x"), transformations={"OMAP": scale})},
+    )
+    out = tmp_path / "dataset.spatialdata.zarr"
+    result = dataset_store.crop_store(
+        source, out, size=32, attrs={**ATTRS, "segmentation_source": "author"},
+        image_key="OMAP_image", labels_key="masks", window_marker="DAPI (1)",
+        drop_channels=["DAPI_background"], rename_channels={"DAPI (1)": "DAPI_1"}, pixel_size_um=0.17,
+    )
+    summary = dataset_store.check_store(out)
+    assert summary["markers"] == ["DAPI_1", "DNA_2", "CD45", "ECAD"]
+    assert summary["image_shape"] == [4, 32, 32]
+
+    written = sd.read_zarr(out)
+    assert written.images["image"].dtype == np.uint16
+    assert written.attrs["micrometers_per_unit"] == pytest.approx(1.0)  # the source unit is um
+    y0, x0, h, w = result["window_yx"]
+    assert written.attrs["crop_window_yx"] == [y0, x0, 32, 32]
+
+    # the crop keeps its place: pixel (0, 0) of the crop is pixel (y0, x0) of the source
+    g = grid(written.images["image"])
+    assert g.coordinate_system == "global"
+    assert np.allclose(g.affine @ [0, 0, 1], [0.17 * x0, 0.17 * y0, 1])
+    cropped_labels, _, _ = read_labels(written, "cell")
+    assert np.array_equal(cropped_labels, labels[y0 : y0 + 32, x0 : x0 + 32])
+    assert np.array_equal(np.asarray(written.images["image"].data[0]), image[0, y0 : y0 + 32, x0 : x0 + 32])
+
+
+def test_crop_store_without_size_keeps_the_whole_image(tmp_path):
+    import spatialdata as sd
+
+    path = tmp_path / "s.zarr"
+    isp_fixtures.make_spatialdata_zarr(path, multiscale=True)
+    out = tmp_path / "dataset.spatialdata.zarr"
+    dataset_store.crop_store(sd.read_zarr(path), out, size=None, attrs=ATTRS)
+    summary = dataset_store.check_store(out)
+    assert summary["image_shape"] == [4, 64, 64]
+    assert summary["labels_key"] is None
+    assert "micrometers_per_unit" not in sd.read_zarr(out).attrs
+
+
+def test_check_panel_refuses_unknown_keys_and_markers():
+    markers = ["DAPI_1", "DAPI_2", "CD3", "CD20"]
+    panel = {"nuclear_markers": "DAPI_1,DAPI_2", "exclusive_pairs": "CD3:CD20"}
+    assert dataset_store.check_panel(panel, markers) == panel
+    with pytest.raises(SystemExit, match="CD19"):
+        dataset_store.check_panel({"exclusive_pairs": "CD3:CD19"}, markers)
+    with pytest.raises(SystemExit, match="Unknown panel keys"):
+        dataset_store.check_panel({"nuclear_marker": "DAPI_1"}, markers)

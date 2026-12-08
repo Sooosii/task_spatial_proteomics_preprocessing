@@ -56,6 +56,14 @@ ATTRS = {
     "dataset_url": "https://mcmicro.org/datasets/",
 }
 
+# run_benchmark's panel arguments, written to the state.yaml: DNA is restained in each cycle,
+# and these lineage markers should not be co-expressed by one cell
+PANEL = {
+    "nuclear_markers": "DNA_6,DNA_7,DNA_8",
+    "segmentation_nuclear_markers": "DNA_6",
+    "exclusive_pairs": "ECAD:CD45,ECAD:CD11B,SMA:CD45",
+}
+
 
 def main():
     parser = dataset_store.make_parser(__doc__)
@@ -84,7 +92,7 @@ def main():
     subprocess.run(["bash", str(PREPARE), str(work_dir)], env=env, check=True)
 
     summary = dataset_store.check_store(store)
-    dataset_store.publish(store, summary, ATTRS["dataset_name"], dry_run=args.dry_run)
+    dataset_store.publish(store, summary, ATTRS["dataset_name"], dry_run=args.dry_run, panel=PANEL)
 
     if not args.dry_run:
         import lamindb as ln

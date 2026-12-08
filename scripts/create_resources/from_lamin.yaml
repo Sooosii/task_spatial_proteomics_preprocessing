@@ -1,0 +1,119 @@
+# Datasets made from SpatialData stores that collaborators put in LaminDB.
+#
+# scripts/create_resources/from_lamin.py reads each `source` artifact from the instance in
+# .lamin/current_instance and crops it to `crop` x `crop` px of tissue: the window with the most
+# signal in `window_marker`. `crop: null` keeps the whole image. It renames or drops channels,
+# adds `attrs` and checks the result against src/api/file_spatial_proteomics_dataset.yaml. Then
+# it stores the result as resources/<task>/datasets/<id>/dataset.spatialdata.zarr.
+#
+# Per dataset:
+#   source           uid of the source artifact
+#   image_element    image element of the source (default: its only one)
+#   labels_element   labels element to keep as the reference labels `cell` (default: none)
+#   crop             side of the crop in pixels, or null
+#   window_marker    channel whose signal picks the crop window (default: the first channel)
+#   drop_channels    channels that are not antibody measurements
+#   rename_channels  source name -> name in the task
+#   pixel_size_um    physical size of a source pixel; sets attrs.micrometers_per_unit
+#   attrs            dataset metadata, see src/api/file_spatial_proteomics_dataset.yaml
+#   panel            run_benchmark's panel arguments for this dataset, written to its state.yaml:
+#                    nuclear_markers (replicate stains of one nuclear target, for the replicate
+#                    metrics), segmentation_nuclear_markers, membrane_markers, exclusive_pairs
+#                    (lineage markers no cell should co-express). Names are checked against
+#                    the image's channels.
+
+datasets:
+  - id: omap10_tonsil_macsima
+    source: WFkME8N1YPajVky80000  # hackathon/spatial_proteomics_preprocessing/omap10_tonsil_macsima.spatialdata.zarr
+    image_element: image
+    crop: 2048
+    window_marker: DAPI_01
+    pixel_size_um: 0.17
+    attrs:
+      dataset_id: omap10_tonsil_macsima
+      dataset_name: OMAP-10 palatine tonsil (MACSima)
+      dataset_summary: MACSima cyclic immunofluorescence of a PFA-fixed human palatine tonsil, 29 antibodies plus DAPI from two cycles, 2048 px crop.
+      dataset_description: >-
+        OMAP-10 (Mueller, Rueberg and Bosio): MACSima imaging cyclic staining (MICS) of a
+        paraformaldehyde-fixed human palatine tonsil section, 29 antibody channels plus DAPI from
+        cycles 1 and 22 (DAPI_01, DAPI_22), 0.17 um per pixel. Vendor-processed by MACSiQView
+        (fields stitched and distortion-corrected, no flat-field correction). Cropped to the
+        2048 x 2048 px window with the most DAPI signal. No segmentation.
+      dataset_organism: homo_sapiens
+      dataset_url: https://doi.org/10.5281/zenodo.7875938
+    panel:
+      nuclear_markers: DAPI_01,DAPI_22
+      segmentation_nuclear_markers: DAPI_01
+      membrane_markers: CD44,HLADR
+      exclusive_pairs: CD3:CD20,CD3:CD19,Cytokeratin:CD3,Cytokeratin:CD20
+
+  - id: omap21_tonsil_macsima
+    source: SuZ80Wr1IUuDxD7i0000  # macsima/OMAP21.zarr
+    image_element: OMAP21_image
+    crop: 2048
+    window_marker: DAPI (1)
+    rename_channels: {"DAPI (1)": DAPI_1, "DAPI (2)": DAPI_2}
+    pixel_size_um: 0.17
+    attrs:
+      dataset_id: omap21_tonsil_macsima
+      dataset_name: OMAP-21 palatine tonsil, FFPE (MACSima)
+      dataset_summary: MACSima cyclic immunofluorescence of an FFPE human palatine tonsil, 47 antibodies plus DAPI from two cycles, 2048 px crop.
+      dataset_description: >-
+        OMAP-21: MACSima imaging cyclic staining (MICS, MACSima 1.5) of a formalin-fixed,
+        paraffin-embedded human palatine tonsil section, 47 antibody channels plus DAPI from two
+        cycles (DAPI_1, DAPI_2), 0.17 um per pixel, read with the spatialdata-io MACSima reader.
+        Cropped to the 2048 x 2048 px window with the most DAPI signal. No segmentation.
+      dataset_organism: homo_sapiens
+    panel:
+      nuclear_markers: DAPI_1,DAPI_2
+      segmentation_nuclear_markers: DAPI_1
+      membrane_markers: CD45,CD44
+      exclusive_pairs: CD3:CD20_Cytoplasmic,Cytokeratin:CD45,CD3:CD68
+
+  - id: omap23_appendix_macsima
+    source: E234snYWhwjGrJiD0000  # macsima/OMAP23.zarr
+    image_element: OMAP23_image
+    crop: 2048
+    window_marker: DAPI
+    drop_channels: [DAPI_background]
+    pixel_size_um: 0.17
+    attrs:
+      dataset_id: omap23_appendix_macsima
+      dataset_name: OMAP-23 vermiform appendix, FFPE (MACSima)
+      dataset_summary: MACSima cyclic immunofluorescence of an FFPE human vermiform appendix, 27 antibodies plus DAPI, 2048 px crop.
+      dataset_description: >-
+        OMAP-23: MACSima imaging cyclic staining (MICS) of a formalin-fixed, paraffin-embedded
+        human vermiform appendix section, read with the spatialdata-io MACSima reader, 0.17 um per
+        pixel. The DAPI background channel is dropped, since it is not a measurement. Cropped to
+        the 2048 x 2048 px window with the most DAPI signal. No segmentation.
+      dataset_organism: homo_sapiens
+    panel:
+      # one DAPI cycle only, so the replicate metrics stay NaN
+      nuclear_markers: DAPI
+      segmentation_nuclear_markers: DAPI
+      membrane_markers: CD45RB,CD326
+      exclusive_pairs: CD3:CD20_Cytoplasmic,CD326:CD3,CD326:CD20_Cytoplasmic
+
+  - id: hickey2023_intestine_codex
+    source: M3UpBVmB9rDw5PLb0000  # hackathon/spatial_proteomics_preprocessing/hickey2023organization_btdllzgy_0002_crop.spatialdata.zarr
+    image_element: image
+    labels_element: cell
+    crop: null  # the source is already a 1024 px crop
+    pixel_size_um: 1.0  # as given by spora; check against the study's imaging resolution
+    attrs:
+      dataset_id: hickey2023_intestine_codex
+      dataset_name: Hickey 2023 human intestine (CODEX)
+      dataset_summary: CODEX image of human intestine, 59 markers, 1024 px crop with the study's cell segmentation.
+      dataset_description: >-
+        CODEX multiplexed imaging of human intestine from Hickey et al. 2023 (tissue
+        btdllzgy_0002), 59 markers including the nuclear stains DRAQ5 and HOECHST2, as a
+        1024 x 1024 px crop prepared through spora. The cell masks of the source study are kept
+        as the reference labels.
+      dataset_organism: homo_sapiens
+      segmentation_source: author
+    panel:
+      # DRAQ5 and Hoechst are two different DNA stains of the same nuclei
+      nuclear_markers: DRAQ5,HOECHST2
+      segmentation_nuclear_markers: HOECHST2
+      membrane_markers: CD45,CYTOKERATIN
+      exclusive_pairs: CD3:CD19,CYTOKERATIN:CD45,CD3:CD68

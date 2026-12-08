@@ -229,12 +229,26 @@ carried across.
   nearest neighbour (no cell ids to join on). Fixed and covered by
   `scripts/create_resources/test_dataset_store.py`.
 * The template's `resources.sh` and `test_resources.sh` are removed.
+* `scripts/create_resources/from_lamin.py` turns SpatialData stores that are
+  already in LaminDB into task datasets, driven by `from_lamin.yaml`. Each
+  source is cropped to the 2048 px window with the most nuclear signal, keeping
+  its dtype and its place in the slide. Channel names are normalised, the
+  metadata is added and the source artifact is recorded as the run's input.
+  First datasets: OMAP-10 and OMAP-21 palatine tonsil and OMAP-23 appendix
+  (MACSima), and a Hickey 2023 CODEX intestine crop with the study's cell masks.
+* `scripts/create_test_resources/exemplar_001.py` crops the stored exemplar-001
+  dataset to 512 px and runs the default method of each step on it, plus the
+  `segmentation_quality` metric. Its outputs, one example of every file format
+  in `src/api`, are stored as one collection. The components run in Docker,
+  or with `--engine native` in the script's own environment.
 
 ### Known gaps
 
-* The datasets and test resources are not stored in LaminDB yet: the scripts
-  above have to be run, and the test resource collections pinned in
-  `_viash.yaml`.
+* exemplar-001 is stored in LaminDB. MIBI TONIC, the `from_lamin.yaml`
+  datasets and the test resource collection are not yet, and the collection
+  still has to be pinned in `_viash.yaml`.
+* The Hickey 2023 pixel size (1.0 um) is taken from spora and not yet checked
+  against the study's imaging resolution.
 * The `attrs` in the dataset contract need `attrs` support in the common
   file-format schema (openproblems-bio/common_resources#44, open).
 * There is no `workflows/process_datasets`. The template's version implements a
