@@ -2,7 +2,7 @@
 #
 # Run the benchmark on a local SpatialData zarr.
 #
-#   ZARR_PATH=/path/to/exemplar-001.zarr \
+#   ZARR_PATH=/path/to/dataset.spatialdata.zarr \
 #   NUCLEAR_MARKERS="DNA_6,DNA_7,DNA_8" \
 #   EXCLUSIVE_PAIRS="ECAD:CD45,ECAD:CD11B,SMA:CD45" \
 #   bash src/workflows/run_benchmark/test.sh
@@ -20,7 +20,7 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$REPO_ROOT"
 
-ZARR_PATH="${ZARR_PATH:?Please set ZARR_PATH=/path/to/exemplar-001.zarr}"
+ZARR_PATH="${ZARR_PATH:?Please set ZARR_PATH=/path/to/dataset.spatialdata.zarr}"
 OUTPUT_DIR="${OUTPUT_DIR:-output/temp_isp}"
 RUN_ID="${RUN_ID:-exemplar_001}"
 

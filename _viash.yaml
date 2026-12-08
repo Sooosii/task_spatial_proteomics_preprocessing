@@ -54,20 +54,16 @@ references:
 
 info:
   image: thumbnail.svg
-  # No `test_resources` entry yet, deliberately. Nothing has been uploaded to
-  # s3://openproblems-data/resources_test/task_spatial_proteomics_preprocessing/,
-  # and naming a bucket path that does not exist makes CI's resource-sync step
-  # fail with AllAccessDisabled, which skips the component tests entirely - so
-  # the task would report red while testing nothing.
-  #
-  # The component tests do not need it: they build their own synthetic fixtures
-  # (src/testing/isp_fixtures.py). Restore the entry when the resources are
-  # uploaded:
+  # No `test_resources` entry yet. Test resources are stored in LaminDB (the
+  # instance in .lamin/current_instance), one collection per dataset, made by
+  # scripts/create_test_resources/exemplar_001.py. Until the collection is
+  # stored, the component tests build their own synthetic fixtures
+  # (src/testing/isp_fixtures.py). Pin the collection version the script prints:
   #
   #   test_resources:
-  #     - type: s3
-  #       path: s3://openproblems-data/resources_test/task_spatial_proteomics_preprocessing/
-  #       dest: resources_test/task_spatial_proteomics_preprocessing
+  #     - path: lamin://openproblems-bio/openproblems-staging/collection/<uid>
+  #       dest: resources_test/task_spatial_proteomics_preprocessing/exemplar_001
+  #       strip_prefix: resources_test/task_spatial_proteomics_preprocessing/exemplar_001/
 
 authors:
   - name: Julius Stein
