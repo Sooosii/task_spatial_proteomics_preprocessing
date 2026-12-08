@@ -24,10 +24,11 @@
 
 datasets:
   - id: omap10_tonsil_macsima
-    source: WFkME8N1YPajVky80000  # hackathon/spatial_proteomics_preprocessing/omap10_tonsil_macsima.spatialdata.zarr
-    image_element: image
+    source: 6eoBeYFT0QLwY1M00000  # macsima/OMAP10.zarr
+    image_element: OMAP10_image
     crop: 2048
-    window_marker: DAPI_01
+    window_marker: DAPI (1)
+    rename_channels: {"DAPI (1)": DAPI_1, "DAPI (2)": DAPI_2}
     pixel_size_um: 0.17
     attrs:
       dataset_id: omap10_tonsil_macsima
@@ -36,16 +37,17 @@ datasets:
       dataset_description: >-
         OMAP-10 (Mueller, Rueberg and Bosio): MACSima imaging cyclic staining (MICS) of a
         paraformaldehyde-fixed human palatine tonsil section, 29 antibody channels plus DAPI from
-        cycles 1 and 22 (DAPI_01, DAPI_22), 0.17 um per pixel. Vendor-processed by MACSiQView
-        (fields stitched and distortion-corrected, no flat-field correction). Cropped to the
-        2048 x 2048 px window with the most DAPI signal. No segmentation.
+        two cycles (DAPI_1, DAPI_2), 0.17 um per pixel, read with the spatialdata-io MACSima
+        reader. Vendor-processed by MACSiQView (fields stitched and distortion-corrected, no
+        flat-field correction). Cropped to the 2048 x 2048 px window with the most DAPI signal.
+        No segmentation.
       dataset_organism: homo_sapiens
       dataset_url: https://doi.org/10.5281/zenodo.7875938
     panel:
-      nuclear_markers: DAPI_01,DAPI_22
-      segmentation_nuclear_markers: DAPI_01
-      membrane_markers: CD44,HLADR
-      exclusive_pairs: CD3:CD20,CD3:CD19,Cytokeratin:CD3,Cytokeratin:CD20
+      nuclear_markers: DAPI_1,DAPI_2
+      segmentation_nuclear_markers: DAPI_1
+      membrane_markers: CD44,HLA_DR
+      exclusive_pairs: CD3:CD20_Cytoplasmic,CD3:CD19,Cytokeratin:CD3,Cytokeratin:CD20_Cytoplasmic
 
   - id: omap21_tonsil_macsima
     source: SuZ80Wr1IUuDxD7i0000  # macsima/OMAP21.zarr
