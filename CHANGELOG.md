@@ -16,6 +16,16 @@ carried across.
 * Six metric families in `metrics_proteomics`, wrapping
   [`sprotmetrics`](https://github.com/theislab/sprotmetrics) `0.1.0`.
 
+### New methods
+
+* `methods_proteomics_normalization/area_normalization`: cell-size
+  correction adapted from task_ist_preprocessing's `normalize_by_volume`.
+  `log1p` of each cell's per-pixel intensity times the median cell area
+  (`--target_area`). A `sum` aggregation is divided by `obs['area']` first;
+  `mean` and `median` are already per pixel, so sum and mean aggregation of the
+  same cells give the same result. Covered by the shared normalization test,
+  which also checks that equivalence. Not yet part of `run_benchmark`.
+
 ### Segmentation methods ported from task_ist_preprocessing
 
 * Five segmentation components adapted from

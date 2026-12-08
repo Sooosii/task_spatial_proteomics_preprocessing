@@ -90,6 +90,45 @@ elif name == "arcsinh_normalization":
     assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
         "normalized layer does not match arcsinh(x / cofactor)"
     )
+elif name == "area_normalization":
+    # The fixture is mean-aggregated, so intensities are already per pixel and
+    # are only rescaled to a cell of median area.
+    areas = original.obs["area"].to_numpy(dtype=np.float64)
+    median_area = np.median(areas)
+    expected = np.log1p(np.clip(raw, 0.0, None) * median_area)
+    assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
+        "normalized layer does not match log1p(mean intensity x median area)"
+    )
+    assert adata.uns["normalization"]["divided_by_area"] is False
+
+    print(">> Checking sum aggregation of the same cells gives the same result", flush=True)
+    summed = original.copy()
+    summed.layers["counts"] = (raw * areas[:, None]).astype(np.float32)
+    summed.X = summed.layers["counts"].copy()
+    summed.uns["aggregation"] = {"method": "fixture", "statistic": "sum"}
+    sum_input, sum_output = work / "sum_input.h5ad", work / "sum_output.h5ad"
+    summed.write_h5ad(sum_input)
+    subprocess.run(
+        [meta["executable"], "--input", str(sum_input), "--output", str(sum_output)],
+        check=True,
+    )
+    from_sum = ad.read_h5ad(sum_output)
+    assert from_sum.uns["normalization"]["divided_by_area"] is True
+    assert np.allclose(from_sum.layers["normalized"], norm, rtol=1e-4, atol=1e-5), (
+        "sum and mean aggregation of the same cells must normalize to the same values"
+    )
+
+    print(">> Checking a cell without a positive area is refused", flush=True)
+    bad = original.copy()
+    bad.obs["area"] = bad.obs["area"].astype(float)
+    bad.obs.iloc[0, bad.obs.columns.get_loc("area")] = 0.0
+    bad_input = work / "bad_area.h5ad"
+    bad.write_h5ad(bad_input)
+    result = subprocess.run(
+        [meta["executable"], "--input", str(bad_input), "--output", str(work / "bad_out.h5ad")],
+        capture_output=True,
+    )
+    assert result.returncode != 0, "a cell with area 0 should make the component fail"
 else:
     raise AssertionError(f"no expected transformation defined for component '{name}'")
 

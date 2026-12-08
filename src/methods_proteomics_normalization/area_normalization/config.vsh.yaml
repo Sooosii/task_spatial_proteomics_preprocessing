@@ -1,0 +1,48 @@
+__merge__: /src/api/comp_method_proteomics_normalization.yaml
+
+name: area_normalization
+label: "Normalize by area"
+summary: "log1p of each cell's intensity rescaled to a cell of median area"
+description: |
+  Corrects for cell size, adapted from `normalize_by_volume` in
+  task_ist_preprocessing. That method divides transcript counts by cell volume,
+  scales them to the median volume and applies log1p. Here the input is an
+  aggregated intensity, so what the area does depends on how it was
+  aggregated, which is read from `uns['aggregation']['statistic']`:
+  - `sum` grows with cell size and is divided by the cell's area
+    (`obs['area']`, in pixels)
+  - `mean` and `median` are already per pixel and are not divided again
+  The per-pixel intensity is then multiplied by the target area (the median
+  cell area unless `--target_area` is given) and log1p-transformed. Since a
+  sum divided by area is the mean, sum and mean aggregation of the same cells
+  give the same result. Negative intensities are clipped to 0. A missing or
+  non-positive area, or an unknown aggregation statistic, is an error.
+
+arguments:
+  - name: "--target_area"
+    type: double
+    direction: input
+    required: false
+    description: "Cell area, in pixels, to rescale every cell to. Defaults to the median of obs['area']."
+
+links:
+  repository: https://github.com/openproblems-bio/task_ist_preprocessing
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        pypi:
+          - "anndata>=0.12.0,<0.13"
+          - "numpy"
+          - "scipy"
+  - type: native
+
+runners:
+  - type: executable
+  - type: nextflow
