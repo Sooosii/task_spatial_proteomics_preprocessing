@@ -1,9 +1,10 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = "==3.12.*"
 # dependencies = [
 #   "lamindb==2.12.2",
 #   "spatialdata==0.8.0",
 #   "zarr>=3",
+#   "anndata>=0.12,<0.13",
 #   "pyyaml",
 #   "scikit-image",
 #   "scipy",

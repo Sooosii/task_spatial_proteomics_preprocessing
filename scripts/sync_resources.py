@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.10,<3.14"
 # dependencies = ["lamindb==2.12.2", "pyyaml"]
 # ///
 """Download the test resources listed in `info.test_resources` of `_viash.yaml`.
