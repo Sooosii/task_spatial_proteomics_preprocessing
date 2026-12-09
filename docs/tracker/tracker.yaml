@@ -612,7 +612,7 @@ methods:
 - id: z-score
   stage: normalization
   name: z-score
-  status: in_progress
+  status: done
   priority: T1
   source: new
   link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6
