@@ -17,8 +17,8 @@ info:
     rather than by editing the workflow. `--default_methods` names one method
     per step; a method that is not a default is run only in combination with the
     defaults, so the run varies one step at a time instead of taking the full
-    cross-product. With the shipped defaults that is 15 chains rather than the
-    567 a cross-product would give, and each non-baseline chain differs from the
+    cross-product. With the shipped defaults that is 20 chains rather than the
+    1764 a cross-product would give, and each non-baseline chain differs from the
     baseline in exactly one step, which is what makes a difference in a metric
     attributable.
 

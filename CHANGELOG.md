@@ -77,8 +77,11 @@ carried across.
   respectively. Covered by the shared normalization test.
 * `run_benchmark` runs both z-score variants and 99th percentile clip +
   min-max by default, next to CLR: each adds one chain per dataset that
-  differs from the baseline in the normalization step. Every metric that reads
-  the normalized layer was run on each method's output without error.
+  differs from the baseline in the normalization step (20 default chains,
+  up from 17). On a test fixture every metric that reads the normalized layer
+  ran on each method's output without error. The per-cell total-CV metrics
+  are not comparable for the per-marker z-scores: per-cell totals sit near 0
+  and the CV explodes (see the tracker notes).
 
 ### Conformance to the OpenProblems structure
 
