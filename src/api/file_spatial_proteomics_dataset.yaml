@@ -1,5 +1,5 @@
 type: file
-example: "resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.zarr"
+example: "resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.spatialdata.zarr"
 label: "Spatial proteomics dataset"
 summary: "A SpatialData Zarr store holding a registered multiplexed protein image."
 description: |
@@ -17,19 +17,61 @@ description: |
   element of each kind is used, which is unambiguous for the single-image stores
   the benchmark is developed against.
 
-  `scripts/create_resources/isp/prepare_exemplar_001.sh` builds such a store
-  from the public MCMICRO `exemplar-001` acquisition, whose raw download is
-  unstitched tiles rather than a registered mosaic.
+  Dataset metadata is stored in the `attrs` of the store, with the same names
+  as the spatial datasets in openproblems-bio/datasets. The datasets are stored
+  in LaminDB (`.lamin/current_instance`); `scripts/create_resources/` has one
+  script per dataset that builds the store, checks it against this file and
+  saves it.
 info:
   format:
     type: spatialdata_zarr
+    attrs:
+      - type: string
+        name: dataset_id
+        description: A unique identifier for the dataset.
+        required: true
+      - type: string
+        name: dataset_name
+        description: A human-readable name for the dataset.
+        required: true
+      - type: string
+        name: dataset_summary
+        description: Short description of the dataset.
+        required: true
+      - type: string
+        name: dataset_description
+        description: Long description of the dataset.
+        required: true
+      - type: string
+        name: dataset_organism
+        description: The organism of the sample, e.g. `homo_sapiens`.
+        required: true
+      - type: string
+        name: dataset_url
+        description: Link to the original source of the dataset.
+        required: false
+      - type: string
+        name: dataset_reference
+        description: Bibtex key in `common/library.bib` of the paper in which the dataset was published.
+        required: false
+        multiple: true
+      - type: double
+        name: micrometers_per_unit
+        description: Size of one unit of the `global` coordinate system, in micrometers. Absent when the physical scale is unknown.
+        required: false
+      - type: string
+        name: segmentation_source
+        description: |
+          Where the reference labels come from: `author` (from the publication), `vendor` (from instrument software) or `derived` (computed by OpenProblems or a third party).
+          Only present when the store has a labels element.
+        required: false
     images:
       - type: object
         name: image
         description: |
           Multiplexed protein image, dims `(c, y, x)`, with marker names on the
           channel coordinate. Any element name is accepted; `image` is what the
-          bundled conversion script writes.
+          bundled conversion scripts write.
         required: true
     labels:
       - type: object

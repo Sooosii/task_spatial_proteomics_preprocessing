@@ -27,6 +27,9 @@ include { checkItemAllowed } from "${meta.resources_dir}/helper.nf"
 // the metric. Used to build the method id from a chain.
 METHOD_STEP_TYPES = ["image_correction", "segmentation", "aggregation", "qc", "normalization"]
 
+// Dataset attrs other than `dataset_*` that go into dataset_uns.yaml.
+DATASET_ATTRS = ["micrometers_per_unit", "segmentation_source"]
+
 workflow auto {
   findStates(params, meta.config)
     | meta.workflow.run(
@@ -70,7 +73,8 @@ workflow run_wf {
   corr_methods = [
     no_image_correction,
     basic_image_correction,
-    flatfield_image_correction
+    flatfield_image_correction,
+    clahe_image_correction
   ]
 
   corr_ch = init_ch
@@ -139,12 +143,17 @@ workflow run_wf {
           if (state.membrane_markers) {
             args.membrane_markers = state.membrane_markers
           }
+          if (state.pixel_size_um) {
+            args.pixel_size_um = state.pixel_size_um
+          }
         }
         args + state.current_method_args
       },
       toState: { id, out_dict, state, comp ->
         recordStep(state, "segmentation", id) + [
           output_labels: out_dict.output_labels,
+          // all zero when the method has no nucleus mask; the metadata says which
+          output_nucleus_labels: out_dict.output_nucleus_labels,
           output_segmentation_metadata: out_dict.output_metadata
         ]
       }
@@ -240,6 +249,7 @@ workflow run_wf {
     marker_distribution,
     normalization_diagnostics,
     segmentation_quality,
+    segmentation_agreement,
     technical_covariates,
     signal_background
   ]
@@ -262,6 +272,21 @@ workflow run_wf {
             input_qc: state.output_qc,
             dilation_iterations: state.dilation_iterations
           ]
+        }
+
+        // scores the masks against the dataset's own labels; NaN without them
+        if (comp.config.name == "segmentation_agreement") {
+          def args = [
+            input_labels: state.output_labels,
+            input_zarr: state.input_zarr
+          ]
+          if (state.labels_key) {
+            args.labels_key = state.labels_key
+          }
+          if (state.image_key) {
+            args.image_key = state.image_key
+          }
+          return args
         }
 
         def args = [input: state.output_normalization]
@@ -350,13 +375,19 @@ workflow run_wf {
     }
     | joinStates { ids, states ->
       // The input is a SpatialData zarr, not an h5ad, so there is no `uns` for
-      // utils/extract_uns_metadata to read and the dataset metadata has to be
-      // assembled from the run itself. Anything richer than this belongs in a
-      // datasets workflow that writes it into the store.
+      // utils/extract_uns_metadata to read. The dataset metadata is in the attrs
+      // of the store instead (src/api/file_spatial_proteomics_dataset.yaml),
+      // written by scripts/create_resources/. A store without them falls back
+      // to the run id.
       def dataset_uns = states.collect { state ->
+        def attrs = readStoreAttrs(state.input_zarr)
+        def dataset_info = attrs.findAll { k, v -> k.startsWith("dataset_") || k in DATASET_ATTRS }
         [
           dataset_id: state.orig_id,
-          dataset_name: state.orig_id,
+          dataset_name: state.orig_id
+        ] + dataset_info + [
+          // the run id names the dataset in the score file, so it wins
+          dataset_id: state.orig_id,
           image_key: state.image_key,
           labels_key: state.labels_key
         ]
@@ -393,6 +424,31 @@ workflow run_wf {
 
   emit:
   output_ch
+}
+
+/**
+ * The attrs of a SpatialData store, from its root group: `zarr.json` (zarr 3)
+ * or `.zattrs` (zarr 2). Empty when the store has none or cannot be read.
+ */
+def readStoreAttrs(store) {
+  if (store == null) {
+    return [:]
+  }
+  def root = store instanceof Path ? store : file(store.toString())
+  def slurper = new groovy.json.JsonSlurper()
+  try {
+    def v3 = root.resolve("zarr.json")
+    if (v3.exists()) {
+      return slurper.parseText(v3.text).attributes ?: [:]
+    }
+    def v2 = root.resolve(".zattrs")
+    if (v2.exists()) {
+      return slurper.parseText(v2.text) ?: [:]
+    }
+  } catch (Exception e) {
+    log.warn "Could not read the attrs of ${store}: ${e.message}"
+  }
+  return [:]
 }
 
 /**

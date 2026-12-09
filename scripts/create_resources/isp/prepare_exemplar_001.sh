@@ -16,8 +16,17 @@
 #   bash scripts/create_resources/isp/prepare_exemplar_001.sh [OUTPUT_DIR]
 #
 # The resulting store is what you pass as ZARR_PATH:
-#   ZARR_PATH=<OUTPUT_DIR>/exemplar-001.zarr \
+#   ZARR_PATH=<OUTPUT_DIR>/exemplar_001.spatialdata.zarr \
 #   bash src/workflows/run_benchmark/test.sh
+#
+# To store the dataset in LaminDB, run scripts/create_resources/exemplar_001.py
+# instead: it calls this script, adds the dataset metadata and saves the store.
+#
+# Environment variables:
+#   PYTHON      Python to run the conversion with (default: python)
+#   ASHLAR      ashlar executable (default: ashlar)
+#   ATTRS_JSON  JSON file with dataset metadata for the store's attrs
+#   STORE       name of the store to write (default: exemplar_001.spatialdata.zarr)
 #
 # Requirements: curl, unzip, and a Python environment with ashlar, tifffile,
 # spatialdata, numpy and pandas. ashlar reads OME-TIFF through BioFormats, so a
@@ -34,6 +43,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_DIR="${1:-${OUTPUT_DIR:-resources/isp}}"
 URL="https://mcmicro.s3.amazonaws.com/exemplars/exemplar-001.zip"
+PYTHON="${PYTHON:-python}"
+ASHLAR="${ASHLAR:-ashlar}"
+STORE="${STORE:-exemplar_001.spatialdata.zarr}"
+if [ -n "${ATTRS_JSON:-}" ]; then
+  ATTRS_JSON="$(cd "$(dirname "$ATTRS_JSON")" && pwd)/$(basename "$ATTRS_JSON")"
+fi
 
 mkdir -p "$OUTPUT_DIR"
 cd "$OUTPUT_DIR"
@@ -61,7 +76,7 @@ fi
 
 if [ ! -f exemplar-001-registered.ome.tif ]; then
   echo ">> Registering the three cycles into one mosaic (this takes a few minutes)"
-  ( cd exemplar-001 && ashlar \
+  ( cd exemplar-001 && "$ASHLAR" \
       raw/exemplar-001-cycle-06.ome.tiff \
       raw/exemplar-001-cycle-07.ome.tiff \
       raw/exemplar-001-cycle-08.ome.tiff \
@@ -77,17 +92,18 @@ else
   echo ">> exemplar-001-registered.ome.tif already present, skipping registration"
 fi
 
-if [ -d exemplar-001.zarr ]; then
-  echo ">> exemplar-001.zarr already exists; remove it to rebuild"
+if [ -d "$STORE" ]; then
+  echo ">> $STORE already exists; remove it to rebuild"
 else
   echo ">> Converting to SpatialData"
-  python "$SCRIPT_DIR/ometiff_to_spatialdata.py" \
+  "$PYTHON" "$SCRIPT_DIR/ometiff_to_spatialdata.py" \
     --image exemplar-001-registered.ome.tif \
     --markers exemplar-001/markers.csv \
-    --output exemplar-001.zarr \
-    --image-key exemplar-001_image
+    --output "$STORE" \
+    --image-key image \
+    ${ATTRS_JSON:+--attrs "$ATTRS_JSON"}
 fi
 
 echo
 echo ">> Done. Run the benchmark with:"
-echo "   ZARR_PATH=$(pwd)/exemplar-001.zarr bash src/workflows/run_benchmark/test.sh"
+echo "   ZARR_PATH=$(pwd)/$STORE bash src/workflows/run_benchmark/test.sh"

@@ -1,0 +1,54 @@
+namespace: metrics_proteomics
+info:
+  type: metric
+  subtype: proteomics_segmentation_agreement
+  type_info:
+    label: "Proteomics segmentation agreement with reference masks"
+    summary: "Score a segmentation directly against the dataset's own cell masks"
+    description: |
+      The direct test of a segmentation: match its objects to the reference
+      masks stored with the dataset and count how many are found, missed,
+      merged or split. Only datasets that ship reference labels can be scored
+      this way; on the others every value is NaN, so the component runs on
+      every dataset and the reference-free `segmentation_quality` metrics carry
+      the comparison there.
+
+      A reference is a segmentation too. When it was made by a method that is
+      also in the benchmark, that method is partly scored against itself, so
+      read its agreement as an upper bound. `segmentation_source` in the
+      dataset attrs says where the labels came from.
+arguments:
+  - name: "--input_labels"
+    type: file
+    direction: input
+    required: true
+    description: "Segmentation label mask to score, as a two-dimensional NumPy array on the image's pixel grid."
+  - name: "--input_zarr"
+    type: file
+    direction: input
+    required: true
+    description: "The dataset's SpatialData store, which holds the reference labels if it has any."
+  - name: "--labels_key"
+    type: string
+    direction: input
+    required: false
+    description: "Labels element holding the reference masks. If unset, the first labels element."
+  - name: "--image_key"
+    type: string
+    direction: input
+    required: false
+    description: |
+      Image element whose pixel grid the masks were segmented on. If unset,
+      the first image, the same rule image correction uses. Reference labels
+      on a different grid are refused rather than compared pixel by pixel.
+  - name: "--output"
+    __merge__: /src/api/file_score.yaml
+    type: file
+    direction: output
+    required: true
+    description: "Output AnnData with uns['metric_ids'] and uns['metric_values']."
+
+test_resources:
+  - type: python_script
+    path: /src/testing/test_segmentation_agreement.py
+  - path: /src/testing/isp_fixtures.py

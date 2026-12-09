@@ -8,18 +8,18 @@ cd "$REPO_ROOT"
 
 set -e
 
-# A small SpatialData zarr to smoke-test the workflow against. There is no
-# `resources_test` bucket for this task yet, so build one locally first:
+# A small SpatialData zarr to smoke-test the workflow against. The test
+# resources are not in LaminDB yet; until they are, build the dataset locally:
 #
-#   bash scripts/create_resources/isp/prepare_exemplar_001.sh \
-#     resources_test/task_spatial_proteomics_preprocessing/exemplar_001
+#   uv run scripts/create_resources/exemplar_001.py --dry-run
 #
-INPUT_ZARR="${INPUT_ZARR:-resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.zarr}"
+# and set INPUT_ZARR to the store it writes.
+INPUT_ZARR="${INPUT_ZARR:-resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.spatialdata.zarr}"
 
 if [ ! -d "$INPUT_ZARR" ]; then
   echo "ERROR: no input zarr at $INPUT_ZARR" >&2
-  echo "Build one with scripts/create_resources/isp/prepare_exemplar_001.sh," >&2
-  echo "or set INPUT_ZARR to an existing SpatialData store." >&2
+  echo "Sync the test resources with scripts/sync_resources.sh, build the dataset with" >&2
+  echo "scripts/create_resources/exemplar_001.py, or set INPUT_ZARR to an existing store." >&2
   exit 1
 fi
 

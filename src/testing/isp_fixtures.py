@@ -164,7 +164,8 @@ def make_cell_by_protein(
     return adata
 
 
-def make_spatialdata_zarr(path, seed: int = 0, *, shared_offset=None, labels_offset=None, multiscale=False):
+def make_spatialdata_zarr(path, seed: int = 0, *, shared_offset=None, labels_offset=None, multiscale=False,
+                          with_labels=True):
     """Write a minimal SpatialData store with one image and one labels element.
 
     The keyword arguments build the stores a reader must handle correctly
@@ -177,6 +178,7 @@ def make_spatialdata_zarr(path, seed: int = 0, *, shared_offset=None, labels_off
       downstream would notice.
     - ``multiscale=True``: both written as a 2-level pyramid, the way every
       SpatialData DB store is, so readers get a ``DataTree`` instead of an array.
+    - ``with_labels=False``: no labels element, like exemplar-001.
     """
     import spatialdata as sd
     from spatialdata.models import Image2DModel, Labels2DModel
@@ -207,7 +209,7 @@ def make_spatialdata_zarr(path, seed: int = 0, *, shared_offset=None, labels_off
                 scale_factors=scale_factors,
                 transformations={"global": offset(labels_xy)},
             )
-        },
+        } if with_labels else {},
     )
     sdata.write(path)
     return sdata

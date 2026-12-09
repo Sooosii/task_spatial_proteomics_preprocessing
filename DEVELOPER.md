@@ -208,7 +208,7 @@ at all usually means no component in it declares the engine you asked for.
 ## Running the workflow
 
 ```bash
-ZARR_PATH=/path/to/exemplar-001.zarr \
+ZARR_PATH=/path/to/dataset.spatialdata.zarr \
 NUCLEAR_MARKERS="DNA_6,DNA_7,DNA_8" \
 EXCLUSIVE_PAIRS="ECAD:CD45,ECAD:CD11B,SMA:CD45" \
 bash src/workflows/run_benchmark/test.sh
@@ -224,12 +224,12 @@ executables. Use `PROFILE=singularity` where Docker is unavailable, or no
 profile at all to run components against the local Python environment:
 
 ```bash
-PROFILE= ZARR_PATH=/path/to/exemplar-001.zarr bash src/workflows/run_benchmark/test.sh
+PROFILE= ZARR_PATH=/path/to/dataset.spatialdata.zarr bash src/workflows/run_benchmark/test.sh
 ```
 
-The dataset itself is not in the repository and the public download is not in
-the form the workflow wants; `scripts/create_resources/isp/prepare_exemplar_001.sh`
-builds it. See **Data availability** in [README.md](README.md).
+The datasets are stored in LaminDB, not in the repository. Each one is built
+and stored by a script in `scripts/create_resources/`; see
+[scripts/create_resources/README.md](scripts/create_resources/README.md).
 
 ### Which combinations get run
 
