@@ -97,13 +97,18 @@ elif name == "clr_normalization":
     assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
         "normalized layer does not match per-cell CLR log1p(x / exp(mean(log1p(x))))"
     )
-elif name == "zscore_normalization":
-    logged = np.log1p(np.clip(raw, 0.0, None))
-    mu, sd = logged.mean(axis=0), logged.std(axis=0)
-    expected = np.where(sd > 0, (logged - mu) / np.where(sd > 0, sd, 1.0), 0.0)
+elif name in ("zscore_normalization", "log_zscore_normalization"):
+    log1p = name == "log_zscore_normalization"
+    base = np.clip(raw, 0.0, None)
+    if log1p:
+        base = np.log1p(base)
+    mu, sd = base.mean(axis=0), base.std(axis=0)
+    expected = np.where(sd > 0, (base - mu) / np.where(sd > 0, sd, 1.0), 0.0)
+    what = "log1p(x)" if log1p else "the raw intensities"
     assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
-        "normalized layer does not match the per-marker z-score of log1p(x)"
+        f"normalized layer does not match the per-marker z-score of {what}"
     )
+    assert adata.uns["normalization"]["log1p"] is log1p
     varying = sd > 0
     assert np.allclose(norm[:, varying].mean(axis=0), 0.0, atol=1e-4), "markers are not centred"
     assert np.allclose(norm[:, varying].std(axis=0), 1.0, atol=1e-3), "markers do not have unit variance"

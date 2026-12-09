@@ -66,9 +66,11 @@ carried across.
   log-ratio, `log1p(x / exp(mean(log1p(x))))`, as in Seurat's CLR for
   antibody-derived tags. Part of `run_benchmark`'s default
   `--normalization_methods`, and covered by the shared normalization test.
-* `methods_proteomics_normalization/zscore_normalization`: per-marker z-score
-  of `log1p(x)` across cells (population SD; a zero-variance marker becomes 0),
-  covered by the shared normalization test.
+* `methods_proteomics_normalization/zscore_normalization` and
+  `log_zscore_normalization`: per-marker z-score across cells (population SD;
+  a zero-variance marker becomes 0), of the raw intensities and of `log1p(x)`
+  respectively. One shared script; the component name selects the log1p.
+  Covered by the shared normalization test.
 * `methods_proteomics_normalization/clip99_minmax_normalization`: per marker,
   clip at the 99th percentile across cells (`--percentile`, negatives set to
   0), then min-max scale to [0, 1]; a marker whose percentile equals its
@@ -81,8 +83,8 @@ carried across.
   `mean` and `median` are already per pixel, so sum and mean aggregation of the
   same cells give the same result. Covered by the shared normalization test,
   which also checks that equivalence.
-* `run_benchmark` runs z-score, 99th percentile clip + min-max and area
-  normalization by default, next to CLR: each adds one chain per dataset that
+* `run_benchmark` runs both z-score variants, 99th percentile clip + min-max
+  and area normalization by default, next to CLR: each adds one chain per dataset that
   differs from the baseline in the normalization step. Every metric that reads
   the normalized layer was run on each method's output without error.
 

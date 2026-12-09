@@ -224,6 +224,7 @@ workflow run_wf {
     arcsinh_normalization,
     clr_normalization,
     zscore_normalization,
+    log_zscore_normalization,
     clip99_minmax_normalization,
     area_normalization
   ]
