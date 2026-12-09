@@ -71,6 +71,11 @@ carried across.
   150 (fluorescence) through `--method_parameters_yaml`, next to the default 5
   in the baseline chain. No new component; the default run is unchanged. The
   shared normalization test also runs arcsinh at cofactors 1 and 150.
+* `methods_proteomics_normalization/clip99_minmax_normalization`: per marker,
+  clip at the 99th percentile across cells (`--percentile`, negatives set to
+  0), then min-max scale to [0, 1]; a marker whose percentile equals its
+  minimum becomes 0. No log transform, as in IMC and SPACEc workflows.
+  Covered by the shared normalization test. Not yet part of `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 
