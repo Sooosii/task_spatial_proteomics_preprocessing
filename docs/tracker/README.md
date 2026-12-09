@@ -138,7 +138,7 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 
 | ✅ Done | arcsinh |  | written here: `methods_proteomics_normalization/arcsinh_normalization` |  | Single cofactor |
 | ✅ Done | No normalization |  | written here: `methods_proteomics_normalization/no_normalization` |  |  |
 | ✅ Done | Total + log1p |  | written here: `methods_proteomics_normalization/total_log1p_normalization` |  |  |
-| ⛔ Skipped | Normalize by area | T1 | copy from openproblems: `task_ist_preprocessing normalize_by_volume` | @Sooosii | Divide by area scaled to median; Not distinct here (#16): with mean/median aggregation it is a scaled log1p, and on a sum it reproduces the mean, which the aggregation axis already covers |
+| ⛔ Skipped | Normalize by area | T1 | copy from openproblems: `task_ist_preprocessing normalize_by_volume` | @Sooosii | Divide by area scaled to median; Not distinct here (#16): with mean/median aggregation it is log1p of a globally rescaled mean, and on a sum it reproduces the mean, which the aggregation axis already covers |
 | ⛔ Skipped | CytoNorm |  | copy from openproblems: `task_cyto_batch_integration cytonorm` |  | Needs control samples per batch |
 | ⛔ Skipped | mxnorm |  | to write |  | R only; UniFORM covers it |
 
@@ -205,14 +205,14 @@ Metric implementations live in [sprotmetrics](https://github.com/theislab/sprotm
 
 | Status | Metric | Judges | Direction | Needs | What it measures |
 |---|---|---|---|---|---|
-| ✅ Wired | `mean_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0: every implemented normalization is monotonic per cell |
-| ✅ Wired | `median_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0: every implemented normalization is monotonic per cell |
+| ✅ Wired | `mean_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them |
+| ✅ Wired | `median_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them |
 | ✅ Wired | `median_marker_variance_ratio_norm_over_raw` | normalization | none |  | Per-marker variance change under normalization |
 | ✅ Wired | `median_normalized_total_intensity` | normalization | none |  | Median normalized per-cell total |
 | ✅ Wired | `median_raw_total_intensity` | normalization | none |  | Median raw per-cell total |
-| ✅ Wired | `normalized_total_cv` | normalization | low |  | CV of per-cell total intensity after normalization |
+| ✅ Wired | `normalized_total_cv` | normalization | low |  | CV of per-cell total intensity after normalization; Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods |
 | ✅ Wired | `raw_total_cv` | normalization | none |  | CV of per-cell total intensity before normalization |
-| ✅ Wired | `total_cv_ratio_norm_over_raw` | normalization | low |  | Compression of total-intensity spread achieved |
+| ✅ Wired | `total_cv_ratio_norm_over_raw` | normalization | low |  | Compression of total-intensity spread achieved; Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods |
 
 ### segmentation_agreement
 

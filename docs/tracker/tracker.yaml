@@ -647,7 +647,7 @@ methods:
   source: copy
   from: task_ist_preprocessing normalize_by_volume
   detail: Divide by area scaled to median
-  note: "Not distinct here (#16): with mean/median aggregation it is a scaled log1p, and on a sum it reproduces the mean, which the aggregation axis already covers"
+  note: "Not distinct here (#16): with mean/median aggregation it is log1p of a globally rescaled mean, and on a sum it reproduces the mean, which the aggregation axis already covers"
   owner: Sooosii
 - id: uniform
   stage: normalization
@@ -949,12 +949,14 @@ metrics:
   judges: normalization
   direction: low
   what: CV of per-cell total intensity after normalization
+  note: 'Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods'
 - id: total_cv_ratio_norm_over_raw
   component: normalization_diagnostics
   status: wired
   judges: normalization
   direction: low
   what: Compression of total-intensity spread achieved
+  note: 'Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods'
 - id: median_raw_total_intensity
   component: normalization_diagnostics
   status: wired
@@ -979,14 +981,14 @@ metrics:
   judges: normalization
   direction: high
   what: Preservation of within-cell marker ranks
-  note: 'Always 1.0: every implemented normalization is monotonic per cell'
+  note: 'Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them'
 - id: mean_cell_marker_rank_correlation
   component: normalization_diagnostics
   status: wired
   judges: normalization
   direction: high
   what: Preservation of within-cell marker ranks
-  note: 'Always 1.0: every implemented normalization is monotonic per cell'
+  note: 'Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them'
 - id: silhouette_cell_type
   component: sprotmetrics, unwired
   status: available
