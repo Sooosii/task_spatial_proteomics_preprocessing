@@ -612,9 +612,10 @@ methods:
 - id: clr
   stage: normalization
   name: CLR
-  status: in_progress
+  status: done
   priority: T1
-  source: new
+  source: repo
+  from: methods_proteomics_normalization/clr_normalization
   link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2
   detail: Per-cell centred log-ratio of raw intensities
   owner: Sooosii

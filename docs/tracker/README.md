@@ -18,7 +18,7 @@ To change anything, edit [`tracker.yaml`](tracker.yaml) in a pull request and ru
 | [Controls](#controls) | `██████████░░░░░░░░░░` | 2 | 0 | 2 | 0 |
 | [Aggregation](#aggregation) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
 | [Quality control](#quality-control) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
-| [Normalization](#normalization) | `████▒▒▒▒░░░░░░░░░░░░` | 3 | 3 | 11 | 2 |
+| [Normalization](#normalization) | `█████▒▒░░░░░░░░░░░░░` | 4 | 2 | 11 | 2 |
 
 Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 wired into the workflow, 7 available in sprotmetrics but not wired ([details](#metrics)).
 
@@ -122,7 +122,6 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 
 | Status | Method | Priority | Source | Owner | Notes |
 |---|---|---|---|---|---|
 | 🚧 In progress | [99th percentile clip + min-max](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/13) | T1 | to write | @Sooosii | IMC/SPACEc default |
-| 🚧 In progress | [CLR](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2) | T1 | to write | @Sooosii | Per-cell centred log-ratio of raw intensities |
 | 🚧 In progress | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | to write | @Sooosii | Per marker per image; optional double z-score; PR #6: per marker across all cells of the input, after log1p |
 | ⬜ To do | arcsinh cofactor variants | T1 | to write | @Sooosii | Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets |
 | ⬜ To do | ComBat | T1 | copy from openproblems: `task_cyto_batch_integration combat` |  | Multi-slide only |
@@ -135,6 +134,7 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 
 | ⬜ To do | Harmony | T2 | copy from openproblems: `task_cyto_batch_integration harmonypy` |  | Embedding-level batch correction |
 | ⬜ To do | limma / GaussNorm / RPCA | T2 | copy from openproblems: `task_cyto_batch_integration` |  | Already wrapped batch methods |
 | ⬜ To do | Rank / quantile | T2 | to write |  | Baseline |
+| ✅ Done | [CLR](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2) | T1 | written here: `methods_proteomics_normalization/clr_normalization` | @Sooosii | Per-cell centred log-ratio of raw intensities |
 | ✅ Done | arcsinh |  | written here: `methods_proteomics_normalization/arcsinh_normalization` |  | Single cofactor |
 | ✅ Done | No normalization |  | written here: `methods_proteomics_normalization/no_normalization` |  |  |
 | ✅ Done | Total + log1p |  | written here: `methods_proteomics_normalization/total_log1p_normalization` |  |  |
