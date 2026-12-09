@@ -1,0 +1,36 @@
+__merge__: /src/api/comp_method_proteomics_normalization.yaml
+
+name: log_zscore_normalization
+label: "Log z-score normalization"
+summary: "Per-marker z-score of log1p-transformed intensities"
+description: |
+  The log1p variant of `zscore_normalization`. Raw intensities (negatives set
+  to 0) are log1p-transformed, then each marker is centred to mean 0 and
+  scaled to unit variance across all cells (population standard deviation).
+  A marker with zero variance is set to 0. The log compresses the bright tail,
+  so single very bright cells weigh less than in the plain z-score.
+references:
+  doi:
+    - 10.1186/s13059-017-1382-0
+links:
+  documentation: https://scanpy.readthedocs.io/en/stable/generated/scanpy.pp.scale.html
+  repository: https://github.com/scverse/scanpy
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        pypi:
+          - "anndata>=0.12.0,<0.13"
+          - "numpy"
+          - "scipy"
+  - type: native
+
+runners:
+  - type: executable
+  - type: nextflow

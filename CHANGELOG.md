@@ -71,6 +71,11 @@ carried across.
   0), then min-max scale to [0, 1]; a marker whose percentile equals its
   minimum becomes 0. No log transform, as in IMC and SPACEc workflows.
   Covered by the shared normalization test. Not yet part of `run_benchmark`.
+* `methods_proteomics_normalization/zscore_normalization` and
+  `log_zscore_normalization`: per-marker z-score across cells (population SD;
+  a zero-variance marker becomes 0), of the raw intensities and of `log1p(x)`
+  respectively. Covered by the shared normalization test. Not yet part of
+  `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 

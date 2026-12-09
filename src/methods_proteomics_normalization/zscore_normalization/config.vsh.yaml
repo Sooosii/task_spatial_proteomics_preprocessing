@@ -1,0 +1,39 @@
+__merge__: /src/api/comp_method_proteomics_normalization.yaml
+
+name: zscore_normalization
+label: "Z-score normalization"
+summary: "Per-marker z-score of raw intensities"
+description: |
+  Per-marker standardization across cells, a common step in multiplexed imaging
+  pipelines before clustering. Each marker's raw intensities (negatives set to
+  0) are centred to mean 0 and scaled to unit variance across all cells
+  (population standard deviation). A marker with zero variance is set to 0.
+  No log transform is applied, so a few very bright cells can dominate a
+  marker's mean and SD; `log_zscore_normalization` is the log1p variant.
+  Unlike per-cell methods (total-log1p, CLR), this puts every marker on the
+  same scale but does not correct per-cell differences in overall staining.
+references:
+  doi:
+    - 10.1186/s13059-017-1382-0
+links:
+  documentation: https://scanpy.readthedocs.io/en/stable/generated/scanpy.pp.scale.html
+  repository: https://github.com/scverse/scanpy
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        pypi:
+          - "anndata>=0.12.0,<0.13"
+          - "numpy"
+          - "scipy"
+  - type: native
+
+runners:
+  - type: executable
+  - type: nextflow

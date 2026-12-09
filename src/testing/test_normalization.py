@@ -97,6 +97,62 @@ elif name == "clr_normalization":
     assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
         "normalized layer does not match per-cell CLR log1p(x / exp(mean(log1p(x))))"
     )
+elif name in ("zscore_normalization", "log_zscore_normalization"):
+    log1p = name == "log_zscore_normalization"
+    base = np.clip(raw, 0.0, None)
+    if log1p:
+        base = np.log1p(base)
+    mu, sd = base.mean(axis=0), base.std(axis=0)
+    varying = base.max(axis=0) > base.min(axis=0)
+    expected = np.where(varying, (base - mu) / np.where(varying, sd, 1.0), 0.0)
+    what = "log1p(x)" if log1p else "the raw intensities"
+    assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
+        f"normalized layer does not match the per-marker z-score of {what}"
+    )
+    assert adata.uns["normalization"]["log1p"] is log1p
+    assert np.allclose(norm[:, varying].mean(axis=0), 0.0, atol=1e-4), "markers are not centred"
+    assert np.allclose(norm[:, varying].std(axis=0), 1.0, atol=1e-3), "markers do not have unit variance"
+
+    # The fixture is lognormal: no negatives and no constant marker, so the
+    # clip-to-0 and zero-variance paths need an input of their own.
+    print(">> Checking a negative intensity and a constant marker", flush=True)
+    edge = original.copy()
+    edge_raw = raw.copy()
+    edge_raw[0, 0] = -5.0
+    edge_raw[:, 1] = 7.0
+    edge.layers["counts"] = edge_raw.astype(np.float32)
+    edge.X = edge.layers["counts"].copy()
+    edge_input, edge_output = work / "zscore_edge_input.h5ad", work / "zscore_edge_output.h5ad"
+    edge.write_h5ad(edge_input)
+    subprocess.run(
+        [meta["executable"], "--input", str(edge_input), "--output", str(edge_output)],
+        check=True,
+    )
+    edge_norm = np.asarray(ad.read_h5ad(edge_output).layers["normalized"], dtype=np.float64)
+    edge_base = np.clip(edge_raw, 0.0, None)
+    if log1p:
+        edge_base = np.log1p(edge_base)
+    e_mu, e_sd = edge_base.mean(axis=0), edge_base.std(axis=0)
+    e_var = edge_base.max(axis=0) > edge_base.min(axis=0)
+    edge_expected = np.where(e_var, (edge_base - e_mu) / np.where(e_var, e_sd, 1.0), 0.0)
+    assert np.allclose(edge_norm, edge_expected, rtol=1e-4, atol=1e-5), (
+        "a negative intensity must be clipped to 0 before the z-score"
+    )
+    assert np.allclose(edge_norm[:, 1], 0.0), "a constant marker must be 0 for every cell"
+
+    print(">> Checking non-finite input is refused", flush=True)
+    nan_raw = raw.copy()
+    nan_raw[0, 0] = np.nan
+    bad = original.copy()
+    bad.layers["counts"] = nan_raw.astype(np.float32)
+    bad.X = bad.layers["counts"].copy()
+    bad_input = work / "zscore_nan_input.h5ad"
+    bad.write_h5ad(bad_input)
+    result = subprocess.run(
+        [meta["executable"], "--input", str(bad_input), "--output", str(work / "zscore_nan_output.h5ad")],
+        capture_output=True,
+    )
+    assert result.returncode != 0, "a NaN intensity should make the component fail, not zero a marker"
 elif name == "clip99_minmax_normalization":
     # Default percentile (99); the test does not pass --percentile.
     nonneg = np.clip(raw, 0.0, None)
