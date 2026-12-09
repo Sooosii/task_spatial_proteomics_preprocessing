@@ -607,7 +607,7 @@ methods:
   source: new
   link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6
   detail: Per marker per image; optional double z-score
-  note: "PR #6: per marker across all cells of the input, after log1p"
+  note: "PR #6: per marker across all cells of the input; zscore (raw) and log_zscore (log1p)"
   owner: Sooosii
 - id: clr
   stage: normalization
