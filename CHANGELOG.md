@@ -66,6 +66,11 @@ carried across.
   log-ratio, `log1p(x / exp(mean(log1p(x))))`, as in Seurat's CLR for
   antibody-derived tags. Part of `run_benchmark`'s default
   `--normalization_methods`, and covered by the shared normalization test.
+* `methods_proteomics_normalization/clip99_minmax_normalization`: per marker,
+  clip at the 99th percentile across cells (`--percentile`, negatives set to
+  0), then min-max scale to [0, 1]; a marker whose percentile equals its
+  minimum becomes 0. No log transform, as in IMC and SPACEc workflows.
+  Covered by the shared normalization test. Not yet part of `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 

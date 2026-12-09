@@ -97,6 +97,23 @@ elif name == "clr_normalization":
     assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
         "normalized layer does not match per-cell CLR log1p(x / exp(mean(log1p(x))))"
     )
+elif name == "clip99_minmax_normalization":
+    # Default percentile (99); the test does not pass --percentile.
+    nonneg = np.clip(raw, 0.0, None)
+    lo = nonneg.min(axis=0)
+    hi = np.percentile(nonneg, 99.0, axis=0)
+    span = hi - lo
+    expected = np.where(
+        span > 0, (np.minimum(nonneg, hi) - lo) / np.where(span > 0, span, 1.0), 0.0
+    )
+    assert np.allclose(norm, expected, rtol=1e-4, atol=1e-5), (
+        "normalized layer does not match the per-marker 99th percentile clip + min-max"
+    )
+    assert norm.min() >= 0.0 and norm.max() <= 1.0 + 1e-6, "values fall outside [0, 1]"
+    varying = span > 0
+    assert np.allclose(norm[:, varying].min(axis=0), 0.0, atol=1e-6), "marker minimum is not 0"
+    assert np.allclose(norm[:, varying].max(axis=0), 1.0, atol=1e-6), "marker maximum is not 1"
+    assert np.allclose(norm[:, ~varying], 0.0), "a marker with no spread must be 0"
 else:
     raise AssertionError(f"no expected transformation defined for component '{name}'")
 
