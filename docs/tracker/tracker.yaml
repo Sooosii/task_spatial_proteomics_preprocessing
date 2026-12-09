@@ -595,9 +595,10 @@ methods:
 - id: arcsinh-cofactor-variants
   stage: normalization
   name: arcsinh cofactor variants
-  status: todo
+  status: in_progress
   priority: T1
   source: new
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/17
   detail: Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets
   owner: Sooosii
 - id: flowvs-cofactor-selection
