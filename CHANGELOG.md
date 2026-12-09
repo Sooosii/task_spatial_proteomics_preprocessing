@@ -74,6 +74,13 @@ carried across.
   0), then min-max scale to [0, 1]; a marker whose percentile equals its
   minimum becomes 0. No log transform, as in IMC and SPACEc workflows.
   Covered by the shared normalization test. Not yet part of `run_benchmark`.
+* `methods_proteomics_normalization/area_normalization`: cell-size
+  correction adapted from task_ist_preprocessing's `normalize_by_volume`.
+  `log1p` of each cell's per-pixel intensity times the median cell area
+  (`--target_area`). A `sum` aggregation is divided by `obs['area']` first;
+  `mean` and `median` are already per pixel, so sum and mean aggregation of the
+  same cells give the same result. Covered by the shared normalization test,
+  which also checks that equivalence. Not yet part of `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 
