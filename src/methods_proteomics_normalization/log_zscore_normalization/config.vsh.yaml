@@ -8,8 +8,7 @@ description: |
   to 0) are log1p-transformed, then each marker is centred to mean 0 and
   scaled to unit variance across all cells (population standard deviation).
   A marker with zero variance is set to 0. The log compresses the bright tail,
-  so single very bright cells weigh less than in the plain z-score. Shares its
-  script with `zscore_normalization`; the component name selects the log1p.
+  so single very bright cells weigh less than in the plain z-score.
 references:
   doi:
     - 10.1186/s13059-017-1382-0
@@ -19,7 +18,7 @@ links:
 
 resources:
   - type: python_script
-    path: /src/methods_proteomics_normalization/zscore_normalization/script.py
+    path: script.py
 
 engines:
   - type: docker
