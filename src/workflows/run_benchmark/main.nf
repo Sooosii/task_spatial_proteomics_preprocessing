@@ -222,7 +222,10 @@ workflow run_wf {
     no_normalization,
     total_log1p_normalization,
     arcsinh_normalization,
-    clr_normalization
+    clr_normalization,
+    zscore_normalization,
+    clip99_minmax_normalization,
+    area_normalization
   ]
 
   norm_ch = qc_ch
