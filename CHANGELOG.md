@@ -16,16 +16,6 @@ carried across.
 * Six metric families in `metrics_proteomics`, wrapping
   [`sprotmetrics`](https://github.com/theislab/sprotmetrics) `0.1.0`.
 
-### New methods
-
-* `methods_proteomics_normalization/area_normalization`: cell-size
-  correction adapted from task_ist_preprocessing's `normalize_by_volume`.
-  `log1p` of each cell's per-pixel intensity times the median cell area
-  (`--target_area`). A `sum` aggregation is divided by `obs['area']` first;
-  `mean` and `median` are already per pixel, so sum and mean aggregation of the
-  same cells give the same result. Covered by the shared normalization test,
-  which also checks that equivalence. Not yet part of `run_benchmark`.
-
 ### Segmentation methods ported from task_ist_preprocessing
 
 * Five segmentation components adapted from
@@ -69,6 +59,20 @@ carried across.
 * `run_benchmark` runs all seven image-derived segmenters by default. It
   forwards the marker sidecar to segmentation and takes new
   `--segmentation_nuclear_markers` and `--membrane_markers` arguments.
+
+### New methods
+
+* `methods_proteomics_normalization/clr_normalization`: per-cell centred
+  log-ratio, `log1p(x / exp(mean(log1p(x))))`, as in Seurat's CLR for
+  antibody-derived tags. Part of `run_benchmark`'s default
+  `--normalization_methods`, and covered by the shared normalization test.
+* `methods_proteomics_normalization/area_normalization`: cell-size
+  correction adapted from task_ist_preprocessing's `normalize_by_volume`.
+  `log1p` of each cell's per-pixel intensity times the median cell area
+  (`--target_area`). A `sum` aggregation is divided by `obs['area']` first;
+  `mean` and `median` are already per pixel, so sum and mean aggregation of the
+  same cells give the same result. Covered by the shared normalization test,
+  which also checks that equivalence. Not yet part of `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 
@@ -303,9 +307,10 @@ carried across.
 
 ### Known gaps
 
-* exemplar-001 is stored in LaminDB. MIBI TONIC, the `from_lamin.yaml`
-  datasets and the test resource collection are not yet, and the collection
-  still has to be pinned in `_viash.yaml`.
+* exemplar-001, the three `from_lamin.yaml` datasets and the exemplar-001 test
+  resource collection (pinned in `_viash.yaml`) are stored in LaminDB. MIBI
+  TONIC is not yet: it needs its panel and pixel size. The component tests
+  still build synthetic fixtures; none reads the synced test resources yet.
 * The `attrs` in the dataset contract need `attrs` support in the common
   file-format schema (openproblems-bio/common_resources#44, open).
 * There is no `workflows/process_datasets`. The template's version implements a
