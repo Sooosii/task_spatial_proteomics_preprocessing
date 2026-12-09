@@ -22,14 +22,23 @@ def _get_counts_matrix(adata: ad.AnnData) -> np.ndarray:
 def zscore_transform(X: np.ndarray) -> np.ndarray:
     """Per-marker z-score of raw intensities across cells (population SD).
 
-    Negative intensities are clipped to 0 first, as in the other normalization
-    methods. A marker with zero variance is returned as 0 for every cell.
+    Negative intensities are clipped to 0 first, as CLR and clip99 do. A
+    marker with zero variance is returned as 0 for every cell. Non-finite
+    input is refused: a single NaN would otherwise make a whole marker's mean
+    and SD NaN, and that marker would silently come out as 0.
     """
-    X = np.clip(np.asarray(X, dtype=np.float64), 0.0, None)
+    X = np.asarray(X, dtype=np.float64)
+    if not np.isfinite(X).all():
+        raise ValueError("input intensities contain NaN or infinite values")
+    X = np.clip(X, 0.0, None)
+    # A constant marker is detected by max == min rather than sd == 0: the
+    # mean of identical floats need not equal them exactly, so its sd can come
+    # out as ~1e-16 instead of 0 and the z-score would be rounding noise.
+    varying = X.max(axis=0, keepdims=True) > X.min(axis=0, keepdims=True)
     mean = X.mean(axis=0, keepdims=True)
     sd = X.std(axis=0, keepdims=True)
-    safe_sd = np.where(sd > 0, sd, 1.0)
-    return np.where(sd > 0, (X - mean) / safe_sd, 0.0)
+    safe_sd = np.where(varying, sd, 1.0)
+    return np.where(varying, (X - mean) / safe_sd, 0.0)
 
 
 def run(par: dict):

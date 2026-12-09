@@ -23,13 +23,22 @@ def log_zscore_transform(X: np.ndarray) -> np.ndarray:
     """Per-marker z-score of log1p(x) across cells (population SD).
 
     Negative intensities are clipped to 0 first so that log1p is defined.
-    A marker with zero variance is returned as 0 for every cell.
+    A marker with zero variance is returned as 0 for every cell. Non-finite
+    input is refused: a single NaN would otherwise make a whole marker's mean
+    and SD NaN, and that marker would silently come out as 0.
     """
-    L = np.log1p(np.clip(np.asarray(X, dtype=np.float64), 0.0, None))
+    X = np.asarray(X, dtype=np.float64)
+    if not np.isfinite(X).all():
+        raise ValueError("input intensities contain NaN or infinite values")
+    L = np.log1p(np.clip(X, 0.0, None))
+    # A constant marker is detected by max == min rather than sd == 0: the
+    # mean of identical floats need not equal them exactly, so its sd can come
+    # out as ~1e-16 instead of 0 and the z-score would be rounding noise.
+    varying = L.max(axis=0, keepdims=True) > L.min(axis=0, keepdims=True)
     mean = L.mean(axis=0, keepdims=True)
     sd = L.std(axis=0, keepdims=True)
-    safe_sd = np.where(sd > 0, sd, 1.0)
-    return np.where(sd > 0, (L - mean) / safe_sd, 0.0)
+    safe_sd = np.where(varying, sd, 1.0)
+    return np.where(varying, (L - mean) / safe_sd, 0.0)
 
 
 def run(par: dict):
