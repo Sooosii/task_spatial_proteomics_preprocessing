@@ -1,0 +1,123 @@
+__merge__: /src/api/comp_metric_proteomics_segmentation_agreement.yaml
+name: segmentation_agreement
+label: Segmentation agreement with reference masks
+summary: Object- and pixel-level agreement of a segmentation with the dataset's reference masks
+description: |
+  Matches the segmented objects to the reference labels stored with the
+  dataset (`sprotmetrics.segmentation_agreement`) and reports:
+
+  - `object_f1_at_iou_50`, with its precision and recall: objects matched
+    one-to-one at an intersection over union of at least 0.5. The headline.
+  - `object_f1_at_iou_25`: the same at a lenient 0.25, which separates
+    boundary disagreement from missed cells.
+  - `foreground_dice`: whether the right pixels are covered, ignoring identity.
+  - `merge_rate` and `split_rate`: under- and over-segmentation.
+
+  Every value is NaN on datasets without reference labels. The reference is
+  only as good as the method that made it, so when that method is also in the
+  benchmark its scores here are an upper bound.
+resources:
+- type: python_script
+  path: script.py
+- path: /src/utils/metric_annotations.py
+- path: /src/utils/spatialdata_io.py
+engines:
+- type: docker
+  image: openproblems/base_python:1
+  __merge__: /src/base/setup_spatialdata_partial.yaml
+  setup:
+  - type: python
+    pypi:
+    - sprotmetrics==0.1.0
+- type: native
+runners:
+- type: executable
+- type: nextflow
+  directives:
+    label: [ lowtime, lowcpu, midmem ]
+info:
+  metrics:
+  - name: object_f1_at_iou_50
+    label: "Object F1 against reference masks (IoU 0.5)"
+    summary: "F1 of predicted against reference objects, matched one-to-one at IoU of at least 0.5."
+    description: |
+      The headline reference score: an object counts as found only when it overlaps one reference cell by at least half its union. Missed, spurious, merged and split cells all lower it.
+    references: {}
+    links:
+      repository: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing
+      docs: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing#readme
+    min: 0
+    max: 1
+    maximize: true
+  - name: object_precision_at_iou_50
+    label: "Object precision against reference masks (IoU 0.5)"
+    summary: "Fraction of predicted objects matched to a reference object at IoU of at least 0.5."
+    description: |
+      Low precision means objects that are not reference cells: debris, fragments, or cells cut in two.
+    references: {}
+    links:
+      repository: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing
+      docs: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing#readme
+    min: 0
+    max: 1
+    maximize: true
+  - name: object_recall_at_iou_50
+    label: "Object recall against reference masks (IoU 0.5)"
+    summary: "Fraction of reference objects matched to a predicted object at IoU of at least 0.5."
+    description: |
+      Low recall means reference cells that were missed or delineated too poorly to match.
+    references: {}
+    links:
+      repository: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing
+      docs: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing#readme
+    min: 0
+    max: 1
+    maximize: true
+  - name: object_f1_at_iou_25
+    label: "Object F1 against reference masks (IoU 0.25)"
+    summary: "F1 of predicted against reference objects, matched one-to-one at IoU of at least 0.25."
+    description: |
+      A lenient version of the F1 that forgives boundary disagreement, for example nuclear masks scored against whole-cell references. The gap to the IoU 0.5 score shows how much of the error is in the boundaries rather than in finding cells.
+    references: {}
+    links:
+      repository: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing
+      docs: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing#readme
+    min: 0
+    max: 1
+    maximize: true
+  - name: foreground_dice
+    label: "Foreground Dice against reference masks"
+    summary: "Pixel-level Dice of predicted against reference foreground, ignoring object identity."
+    description: |
+      Measures whether the right pixels are inside some mask. A single mask covering two cells scores perfectly here, so read it with the object scores.
+    references: {}
+    links:
+      repository: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing
+      docs: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing#readme
+    min: 0
+    max: 1
+    maximize: true
+  - name: merge_rate
+    label: "Fraction of predicted objects that merge reference cells"
+    summary: "Fraction of predicted objects that substantially overlap more than one reference object."
+    description: |
+      Under-segmentation. An overlap counts when it covers at least 10% of either object.
+    references: {}
+    links:
+      repository: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing
+      docs: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing#readme
+    min: 0
+    max: 1
+    maximize: false
+  - name: split_rate
+    label: "Fraction of reference cells split across predicted objects"
+    summary: "Fraction of reference objects substantially overlapped by more than one predicted object."
+    description: |
+      Over-segmentation. An overlap counts when it covers at least 10% of either object.
+    references: {}
+    links:
+      repository: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing
+      docs: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing#readme
+    min: 0
+    max: 1
+    maximize: false

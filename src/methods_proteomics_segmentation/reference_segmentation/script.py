@@ -12,6 +12,10 @@ def run(par: dict):
 
     if input_zarr is None or str(input_zarr).strip() == "":
         raise ValueError("reference_segmentation requires --input_zarr.")
+    # The dataset's labels are whole cells; growing them is not what the
+    # shared --expansion_um argument means, so refuse rather than ignore it.
+    if float(par.get("expansion_um") or 0) > 0:
+        raise ValueError("reference_segmentation returns the dataset's own cell masks; --expansion_um does not apply.")
 
     sdata = sd.read_zarr(input_zarr)
     labels, labels_key, labels_grid = read_labels(sdata, par.get("labels_key"))
@@ -25,6 +29,10 @@ def run(par: dict):
     assert_same_grid(image_grid, labels_grid, image_key=image_key, labels_key=labels_key)
 
     np.save(output_labels, labels)
+    # The dataset has cell masks only; Viash fails a run whose requested output
+    # is missing, so a requested nucleus mask is written empty ("none known").
+    if par.get("output_nucleus_labels"):
+        np.save(par["output_nucleus_labels"], np.zeros_like(labels))
 
     if output_metadata:
         # Reference label ids are deliberately preserved as-is (not renumbered),
@@ -41,6 +49,8 @@ def run(par: dict):
                     "n_objects": n_objects,
                     "max_label": int(labels.max()) if labels.size else 0,
                     "relabeled": False,
+                    "objects": "cells",
+                    "has_nucleus_labels": False,
                     "labels_shape": list(labels.shape),
                     "grid": labels_grid.to_json(),
                 },

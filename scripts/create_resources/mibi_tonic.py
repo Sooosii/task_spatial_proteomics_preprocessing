@@ -56,11 +56,24 @@ ATTRS = {
 }
 
 
+# run_benchmark's panel arguments, written to the state.yaml (see dataset_store.PANEL_KEYS).
+# Left empty until someone checks the converted store's channel names: MIBI panels have no
+# DAPI, so segmentation needs its nuclear (e.g. histone or dsDNA) and membrane channels
+# named here, and publish() refuses names the image lacks. Until then TONIC segments
+# channel 0. The replicate metrics should stay unset: there is no repeated nuclear stain.
+PANEL: dict[str, str] = {}
+
+
 def main():
     parser = dataset_store.make_parser(__doc__)
     parser.add_argument("--store", required=True, type=Path, help="local copy of the SpatialData DB store")
     parser.add_argument("--image-element", help="image element of the source store (default: the only one)")
     parser.add_argument("--labels-element", help="labels element of the source store (default: the whole-cell labels)")
+    parser.add_argument(
+        "--pixel-size-um", type=float,
+        help="physical size of a source pixel in um; sets attrs.micrometers_per_unit and the state.yaml's "
+             "pixel_size_um (default: unset, so the segmentation methods use pixel defaults)",
+    )
     args = parser.parse_args()
 
     if not args.dry_run:
@@ -73,11 +86,12 @@ def main():
         shutil.rmtree(store)
 
     sddb_to_dataset.convert(
-        args.store, store, image_element=args.image_element, labels_element=args.labels_element, attrs=ATTRS
+        args.store, store, image_element=args.image_element, labels_element=args.labels_element, attrs=ATTRS,
+        pixel_size_um=args.pixel_size_um,
     )
 
     summary = dataset_store.check_store(store)
-    dataset_store.publish(store, summary, ATTRS["dataset_name"], dry_run=args.dry_run)
+    dataset_store.publish(store, summary, ATTRS["dataset_name"], dry_run=args.dry_run, panel=PANEL)
 
     if not args.dry_run:
         import lamindb as ln

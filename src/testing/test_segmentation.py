@@ -134,15 +134,20 @@ if name == "binning_segmentation":
     assert present.size == n_bins, f"expected {n_bins} bins, got {present.size}"
 
 
-def run_variant(tag, extra, overrides=None):
+def run_variant(tag, extra, overrides=None, drop=()):
     """Re-run the component with extra arguments, writing to separate outputs.
 
     `overrides` replaces the value of flags already in `cmd` (e.g. a different
-    --model_type), rather than appending a second copy of the flag.
+    --model_type), rather than appending a second copy of the flag. `drop`
+    removes flags (and their values) from `cmd`.
     """
     out_labels = work / f"labels_{tag}.npy"
     out_meta = work / f"metadata_{tag}.json"
     base = list(cmd)
+    for flag in drop:
+        if flag in base:
+            i = base.index(flag)
+            del base[i:i + 2]
     base[base.index("--output_labels") + 1] = str(out_labels)
     base[base.index("--output_metadata") + 1] = str(out_meta)
     for flag, value in (overrides or {}).items():
@@ -188,10 +193,34 @@ if name in ("cellpose_segmentation", "cellposev4_segmentation"):
     membrane_args = ["--input_markers", str(markers_path), "--nuclear_markers", "DNA_1", "--membrane_markers", "ECAD"]
     # The fixture's nuclei model cannot use a membrane channel, so use a cyto model.
     overrides = {"--model_type": "cyto"} if name == "cellpose_segmentation" else None
-    res, mem_labels, meta_mem = run_variant("membrane", membrane_args, overrides)
+    mem_nuclei_path = work / "membrane_nucleus_labels.npy"
+    res, mem_labels, meta_mem = run_variant(
+        "membrane", membrane_args + ["--output_nucleus_labels", str(mem_nuclei_path)], overrides
+    )
     assert res.returncode == 0, res.stderr
     assert mem_labels.shape == labels.shape
     assert meta_mem["input_channels"]["membrane"] == {"markers": ["ECAD"], "channels": [3]}, meta_mem["input_channels"]
+
+    print(">> Whole-cell masks have no nucleus mask", flush=True)
+    assert meta_mem["objects"] == "cells", meta_mem["objects"]
+    assert meta_mem["has_nucleus_labels"] is False
+    mem_nuclei = np.load(mem_nuclei_path)
+    assert mem_nuclei.shape == mem_labels.shape and not mem_nuclei.any(), "whole-cell runs write an empty nucleus mask"
+
+    print(">> Converting the whole-cell diameter from µm", flush=True)
+    res, _, meta_cell = run_variant(
+        "membrane_um", membrane_args + ["--pixel_size_um", "2.0", "--cell_diameter_um", "20"], overrides,
+        drop=["--diameter"],
+    )
+    assert res.returncode == 0, res.stderr
+    assert meta_cell["diameter_source"] == "cell_diameter_um" and meta_cell["diameter"] == 10.0, meta_cell
+
+    print(">> Refusing --expansion_um for whole-cell masks", flush=True)
+    res, _, _ = run_variant(
+        "membrane_expanded", membrane_args + ["--pixel_size_um", "0.5", "--expansion_um", "1.5"], overrides
+    )
+    assert res.returncode != 0, "whole-cell Cellpose masks must refuse --expansion_um"
+    assert "whole cells" in res.stderr, res.stderr[-2000:]
     if name == "cellpose_segmentation":
         assert meta_mem["channels"] == [1, 2], "two-channel mode must be [membrane, nuclear]"
 
@@ -200,6 +229,126 @@ if name in ("cellpose_segmentation", "cellposev4_segmentation"):
         assert res.returncode == 0, res.stderr
         assert meta_nuc["input_channels"]["membrane"] is None
         assert meta_nuc["channels"] == [0, 0]
+
+# Methods whose masks are nuclei with the fixture arguments, so they also write
+# a nucleus mask and accept --expansion_um. watershed_expand only once its own
+# pixel expansion is off.
+NUCLEAR_ONLY = {
+    "basic_threshold_segmentation", "watershed_txsim_segmentation", "stardist_segmentation",
+    "cellpose_segmentation", "cellposev4_segmentation",
+}
+NUCLEAR_ARGS = {"watershed_expand_segmentation": ["--expansion_distance", "0"]}
+
+
+def check_nuclei_inside_cells(nuclei, cells):
+    """Every nucleus pixel carries the id of the cell it lies in."""
+    assert nuclei.shape == cells.shape
+    assert np.issubdtype(nuclei.dtype, np.integer)
+    inside = nuclei > 0
+    assert inside.any(), "the nucleus mask is empty"
+    assert np.array_equal(nuclei[inside], cells[inside]), "nucleus ids must match their cells' ids"
+
+
+if name != "reference_segmentation":
+    nuclei_path = work / "nucleus_labels.npy"
+
+    print(">> Recording what the masks are", flush=True)
+    assert metadata["objects"] in {"nuclei", "cells", "expanded nuclei"}, metadata["objects"]
+    assert metadata["expansion_um"] == 0 and metadata["pixel_size_um"] is None
+
+    print(">> Writing the nucleus mask when the method has one", flush=True)
+    res, nuc_cells, meta_nuc = run_variant(
+        "nucleus_out", ["--output_nucleus_labels", str(nuclei_path)] + NUCLEAR_ARGS.get(name, [])
+    )
+    assert res.returncode == 0, res.stderr
+    nuclei = np.load(nuclei_path)
+    assert nuclei.shape == nuc_cells.shape and np.issubdtype(nuclei.dtype, np.integer)
+    if name in NUCLEAR_ONLY or name in NUCLEAR_ARGS:
+        assert meta_nuc["has_nucleus_labels"] is True
+        assert meta_nuc["objects"] == "nuclei", meta_nuc["objects"]
+        assert np.array_equal(nuclei, nuc_cells), "a nuclear-only method's nuclei are its labels"
+    elif name == "binning_segmentation":
+        assert meta_nuc["has_nucleus_labels"] is False
+        assert not nuclei.any(), "binning has no nuclei, so its nucleus mask must be empty"
+
+    if name == "watershed_expand_segmentation":
+        print(">> Keeping nucleus ids equal to cell ids through the pixel expansion", flush=True)
+        nuclei_path.unlink(missing_ok=True)
+        res, cells_px, meta_px = run_variant("nucleus_px", ["--output_nucleus_labels", str(nuclei_path)])
+        assert res.returncode == 0, res.stderr
+        assert meta_px["objects"] == "expanded nuclei"
+        check_nuclei_inside_cells(np.load(nuclei_path), cells_px)
+
+        print(">> Refusing --expansion_um on top of the pixel expansion", flush=True)
+        res, _, _ = run_variant("double_expansion", ["--pixel_size_um", "0.5", "--expansion_um", "1.5"])
+        assert res.returncode != 0, "--expansion_um on already expanded nuclei must fail"
+        assert "already expanded" in res.stderr, res.stderr[-2000:]
+
+    if name in NUCLEAR_ONLY or name in NUCLEAR_ARGS:
+        print(">> Growing nuclei into cells with --expansion_um", flush=True)
+        nuclei_path.unlink(missing_ok=True)
+        res, grown, meta_grown = run_variant(
+            "expanded",
+            ["--output_nucleus_labels", str(nuclei_path), "--pixel_size_um", "0.5", "--expansion_um", "1.5"]
+            + NUCLEAR_ARGS.get(name, []),
+        )
+        assert res.returncode == 0, res.stderr
+        assert meta_grown["objects"] == "expanded nuclei"
+        assert meta_grown["expansion_px"] == 3.0, meta_grown["expansion_px"]
+        nuclei = np.load(nuclei_path)
+        check_nuclei_inside_cells(nuclei, grown)
+        assert (grown > 0).sum() > (nuclei > 0).sum(), "expansion must grow the masks"
+        assert grown.max() == nuclei.max(), "expansion must neither add nor drop objects"
+
+        print(">> Refusing a negative --expansion_um", flush=True)
+        res, _, _ = run_variant("expanded_negative", ["--pixel_size_um", "0.5", "--expansion_um", "-1"]
+                                + NUCLEAR_ARGS.get(name, []))
+        assert res.returncode != 0, "a negative --expansion_um must fail"
+
+        print(">> Refusing --expansion_um without a pixel size", flush=True)
+        res, _, _ = run_variant("expanded_no_px", ["--expansion_um", "1.5"] + NUCLEAR_ARGS.get(name, []))
+        assert res.returncode != 0, "--expansion_um without --pixel_size_um must fail"
+        assert "pixel_size_um" in res.stderr, res.stderr[-2000:]
+    else:
+        print(">> Refusing --expansion_um for whole-cell masks", flush=True)
+        res, _, _ = run_variant("expanded_cells", ["--pixel_size_um", "0.5", "--expansion_um", "1.5"])
+        assert res.returncode != 0, f"{name} returns whole cells and must refuse --expansion_um"
+
+if name == "reference_segmentation":
+    print(">> Writing an empty nucleus mask for the reference", flush=True)
+    ref_nuclei = work / "ref_nucleus_labels.npy"
+    res, ref_cells, meta_ref = run_variant("ref_nuclei", ["--output_nucleus_labels", str(ref_nuclei)])
+    assert res.returncode == 0, res.stderr
+    assert meta_ref["has_nucleus_labels"] is False
+    assert np.load(ref_nuclei).shape == ref_cells.shape and not np.load(ref_nuclei).any()
+
+    print(">> Refusing --expansion_um for the reference masks", flush=True)
+    res, _, _ = run_variant("expanded_ref", ["--expansion_um", "1.5"])
+    assert res.returncode != 0, "reference_segmentation must refuse --expansion_um"
+
+if name in ("cellpose_segmentation", "cellposev4_segmentation"):
+    print(">> Choosing the diameter", flush=True)
+    assert metadata["diameter_source"] == "diameter" and metadata["diameter"] == 10.0
+    # an explicit pixel diameter wins over the µm defaults
+    res, _, meta_d = run_variant("diam_explicit", ["--pixel_size_um", "2.0"])
+    assert res.returncode == 0, res.stderr
+    assert meta_d["diameter"] == 10.0 and meta_d["diameter_source"] == "diameter"
+    # without it, the nucleus diameter in µm is converted with the pixel size
+    res, _, meta_d = run_variant(
+        "diam_um", ["--pixel_size_um", "2.0", "--nucleus_diameter_um", "20"], drop=["--diameter"]
+    )
+    assert res.returncode == 0, res.stderr
+    assert meta_d["diameter_source"] == "nucleus_diameter_um" and meta_d["diameter"] == 10.0, meta_d
+    # a non-positive diameter in µm is refused rather than read as "let the model decide"
+    res, _, _ = run_variant(
+        "diam_zero", ["--pixel_size_um", "2.0", "--nucleus_diameter_um", "0"], drop=["--diameter"]
+    )
+    assert res.returncode != 0, "--nucleus_diameter_um 0 must fail"
+    assert "nucleus_diameter_um" in res.stderr, res.stderr[-2000:]
+    # and without a pixel size it falls back to the old 30 px default
+    res, _, meta_d = run_variant("diam_fallback", [], drop=["--diameter"])
+    assert res.returncode == 0, res.stderr
+    assert meta_d["diameter_source"] == "pixel default" and meta_d["diameter"] == 30.0, meta_d
 
 if name in THRESHOLD_METHODS:
     print(">> Rejecting an invalid --threshold_method", flush=True)
