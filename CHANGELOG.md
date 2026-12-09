@@ -69,6 +69,11 @@ carried across.
 * `methods_proteomics_normalization/zscore_normalization`: per-marker z-score
   of `log1p(x)` across cells (population SD; a zero-variance marker becomes 0),
   covered by the shared normalization test. Not yet part of `run_benchmark`.
+* `methods_proteomics_normalization/clip99_minmax_normalization`: per marker,
+  clip at the 99th percentile across cells (`--percentile`, negatives set to
+  0), then min-max scale to [0, 1]; a marker whose percentile equals its
+  minimum becomes 0. No log transform, as in IMC and SPACEc workflows.
+  Covered by the shared normalization test. Not yet part of `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 
