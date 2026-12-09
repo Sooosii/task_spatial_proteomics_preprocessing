@@ -16,12 +16,6 @@ carried across.
 * Six metric families in `metrics_proteomics`, wrapping
   [`sprotmetrics`](https://github.com/theislab/sprotmetrics) `0.1.0`.
 
-### New methods
-
-* `methods_proteomics_normalization/zscore_normalization`: per-marker z-score
-  of `log1p(x)` across cells (population SD; a zero-variance marker becomes 0),
-  covered by the shared normalization test. Not yet part of `run_benchmark`.
-
 ### Segmentation methods ported from task_ist_preprocessing
 
 * Five segmentation components adapted from
@@ -65,6 +59,16 @@ carried across.
 * `run_benchmark` runs all seven image-derived segmenters by default. It
   forwards the marker sidecar to segmentation and takes new
   `--segmentation_nuclear_markers` and `--membrane_markers` arguments.
+
+### New methods
+
+* `methods_proteomics_normalization/clr_normalization`: per-cell centred
+  log-ratio, `log1p(x / exp(mean(log1p(x))))`, as in Seurat's CLR for
+  antibody-derived tags. Part of `run_benchmark`'s default
+  `--normalization_methods`, and covered by the shared normalization test.
+* `methods_proteomics_normalization/zscore_normalization`: per-marker z-score
+  of `log1p(x)` across cells (population SD; a zero-variance marker becomes 0),
+  covered by the shared normalization test. Not yet part of `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 
