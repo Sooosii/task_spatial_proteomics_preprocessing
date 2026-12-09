@@ -631,20 +631,22 @@ methods:
 - id: 99th-percentile-clip-min-max
   stage: normalization
   name: 99th percentile clip + min-max
-  status: in_progress
+  status: done
   priority: T1
-  source: new
+  source: repo
+  from: methods_proteomics_normalization/clip99_minmax_normalization
   link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/13
   detail: IMC/SPACEc default
   owner: Sooosii
 - id: normalize-by-area
   stage: normalization
   name: Normalize by area
-  status: todo
+  status: skipped
   priority: T1
   source: copy
   from: task_ist_preprocessing normalize_by_volume
   detail: Divide by area scaled to median
+  note: "Not distinct here (#16): with mean/median aggregation it is a scaled log1p, and on a sum it reproduces the mean, which the aggregation axis already covers"
   owner: Sooosii
 - id: uniform
   stage: normalization
