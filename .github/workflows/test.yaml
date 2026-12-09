@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    uses: viash-io/viash-actions/.github/workflows/test.yaml@v6
+    # v7 syncs the lamin:// test resources in _viash.yaml, anonymously
+    uses: edaro/viash-actions/.github/workflows/test.yaml@v7
