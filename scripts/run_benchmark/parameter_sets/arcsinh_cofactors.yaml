@@ -5,8 +5,10 @@
 # platform. arcsinh_normalization's default, 5, is the CyTOF convention and
 # runs in the baseline chain. This file adds one chain per extra value:
 #
-#   1    IMC and MIBI ion counts
-#   150  fluorescence (CyCIF, CODEX, MACSima), as in flow cytometry
+#   1    ion counts (the IMC convention, e.g. the Bodenmiller IMC workflow)
+#   150  the flow-cytometry fluorescence convention. For imaging fluorescence
+#        (CyCIF, CODEX, MACSima) the right value depends on the intensity
+#        scale of the acquisition; 150 is a starting point, not a standard.
 #
 # Each value becomes a chain that differs from the baseline in the
 # normalization step alone, named arcsinh_normalization_cofactor_<value>.
