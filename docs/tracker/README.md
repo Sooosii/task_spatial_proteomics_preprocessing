@@ -12,15 +12,15 @@ To change anything, edit [`tracker.yaml`](tracker.yaml) in a pull request and ru
 
 | Stage | Progress | Done | In progress | To do | Skipped |
 |---|---|--:|--:|--:|--:|
-| [Infrastructure](#infrastructure) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 0 | 4 | 0 |
+| [Infrastructure](#infrastructure) | `████████▒▒▒▒░░░░░░░░` | 2 | 1 | 2 | 0 |
 | [Image correction](#image-correction) | `████░░░░░░░░░░░░░░░░` | 3 | 0 | 12 | 2 |
-| [Segmentation](#segmentation) | `█████████░░░░░░░░░░░` | 6 | 0 | 8 | 4 |
+| [Segmentation](#segmentation) | `██████████░░░░░░░░░░` | 7 | 0 | 7 | 4 |
 | [Controls](#controls) | `██████████░░░░░░░░░░` | 2 | 0 | 2 | 0 |
 | [Aggregation](#aggregation) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
 | [Quality control](#quality-control) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
 | [Normalization](#normalization) | `████░░░░░░░░░░░░░░░░` | 3 | 0 | 13 | 2 |
 
-Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 wired into the workflow, 7 available in sprotmetrics but not wired ([details](#metrics)).
+Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 wired into the workflow, 7 available in sprotmetrics but not wired ([details](#metrics)).
 
 ## Methods
 
@@ -28,10 +28,11 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 
 
 | Status | Method | Priority | Source | Owner | Notes |
 |---|---|---|---|---|---|
-| ⬜ To do | Nucleus mask output | T1 | to write: `src/api/comp_method_proteomics_segmentation.yaml` |  | Segmentation writes one label image; nuclear_enrichment and morphology QC need nucleus labels too |
-| ⬜ To do | Panel config per dataset | T1 | to write |  | Nuclear markers, replicate DNA channels, mutually exclusive pairs, expected compartment per marker |
+| 🚧 In progress | Panel config per dataset | T1 | to write |  | Done: nuclear, replicate DNA, membrane, exclusive pairs, pixel size. Missing: TONIC panel, expected compartment per marker |
 | ⬜ To do | process_datasets workflow | T1 | to write |  | Write dataset metadata into the store; known gap in CHANGELOG |
 | ⬜ To do | Test resources on S3 | T1 | to write: `s3://openproblems-data/resources_test/` |  | Upload exemplar_001 crop so CI can run the workflow test |
+| ✅ Done | Nucleus mask output | T1 | to write: `src/api/comp_method_proteomics_segmentation.yaml` |  | --output_nucleus_labels, carried in the workflow state; no metric reads it yet |
+| ✅ Done | Pixel size for segmentation | T1 | to write: `src/api/comp_method_proteomics_segmentation.yaml` |  | --pixel_size_um from each state.yaml; Cellpose diameters in µm. StarDist and the watershed methods still take pixels |
 
 ### Image correction
 
@@ -62,13 +63,13 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 42 
 | ⬜ To do | [CelloType](https://doi.org/10.1038/s41592-024-02513-1) | T1 | to write |  | Joint segmentation and classification transformer |
 | ⬜ To do | [InstanSeg](https://arxiv.org/abs/2408.15954) | T1 | to write: `pip instanseg-torch` |  | Channel-invariant, CPU-capable |
 | ⬜ To do | [Mesmer (DeepCell)](https://doi.org/10.1038/s41587-021-01094-0) | T1 | to write: `pip deepcell` |  | Nuclear + membrane whole-cell model; weights need a DeepCell access token |
-| ⬜ To do | Nuclear expansion post-step | T1 | to write: `scikit-image` |  | expand_labels by a distance in µm, applied to any nuclear mask |
 | ⬜ To do | [CellSAM](https://doi.org/10.1038/s41592-025-02879-w) | T2 | to write |  | Detector-prompted SAM, nuclear + membrane; heavy |
 | ⬜ To do | [ImPartial](https://arxiv.org/abs/2605.24128) | T2 | to write |  | Scribble-trained whole-cell model (preprint) |
 | ⬜ To do | [MEDIAR](https://arxiv.org/abs/2212.03465) | T2 | to write |  | NeurIPS 2022 challenge winner; not trained on multiplexed tissue |
 | ⬜ To do | UnMicst + S3segmenter | T2 | to write: `Docker` |  | MCMICRO; native nucleus/cytoplasm/cell masks |
 | ✅ Done | [Cellpose (cyto3 / nuclei)](https://doi.org/10.1038/s41592-020-01018-x) | T1 | copy from openproblems: `task_ist_preprocessing cellpose` |  | Classic Cellpose, nuclear and membrane markers by name |
 | ✅ Done | [Cellpose-SAM](https://doi.org/10.1101/2025.04.28.651001) | T1 | copy from openproblems: `task_ist_preprocessing cellposev4` |  | cellpose>=4 cpsam; GPU; CC-BY-NC weights |
+| ✅ Done | Nuclear expansion post-step | T1 | to write: `scikit-image` |  | --expansion_um on every nuclear method, sweepable through --method_parameters_yaml |
 | ✅ Done | StarDist | T1 | copy from openproblems: `task_ist_preprocessing stardist` |  | 2D_versatile_fluo nuclei with big-image tiling |
 | ✅ Done | Basic threshold |  | written here: `methods_proteomics_segmentation/basic_threshold_segmentation` |  | Quantile threshold on nuclear channel |
 | ✅ Done | Watershed (txsim) |  | copy from openproblems: `task_ist_preprocessing watershed` |  | CLAHE, local Otsu, watershed |
@@ -212,6 +213,12 @@ Metric implementations live in [sprotmetrics](https://github.com/theislab/sprotm
 | ✅ Wired | `raw_total_cv` | normalization | none |  | CV of per-cell total intensity before normalization |
 | ✅ Wired | `total_cv_ratio_norm_over_raw` | normalization | low |  | Compression of total-intensity spread achieved |
 
+### segmentation_agreement
+
+| Status | Metric | Judges | Direction | Needs | What it measures |
+|---|---|---|---|---|---|
+| ✅ Wired | segmentation_vs_reference (dice, IoU, object F1, split/merge) | segmentation | high | reference segmentation masks | Direct agreement with reference masks; NaN on datasets without labels; only MIBI TONIC has them so far, and if they come from Mesmer a future Mesmer method is scored partly against itself |
+
 ### segmentation_quality
 
 | Status | Metric | Judges | Direction | Needs | What it measures |
@@ -252,7 +259,7 @@ Metric implementations live in [sprotmetrics](https://github.com/theislab/sprotm
 |---|---|---|---|---|---|
 | 🚧 In sprotmetrics, not wired | `clustering_stability` | all axes | high |  | Stability of clustering under resampling |
 | 🚧 In sprotmetrics, not wired | `marker_bimodality` | image correction, normalization | high |  | Between-class over within-class variance of the Otsu split per marker |
-| 🚧 In sprotmetrics, not wired | nuclear_enrichment / localisation_agreement | segmentation, aggregation | high | nucleus mask; expected localisation | Nucleus vs rest-of-cell intensity per marker; match to expected localisation; Blocked on nucleus mask output |
+| 🚧 In sprotmetrics, not wired | nuclear_enrichment / localisation_agreement | segmentation, aggregation | high | nucleus mask; expected localisation | Nucleus vs rest-of-cell intensity per marker; match to expected localisation; Nucleus mask now available from the segmentation step; not wired yet |
 | 🚧 In sprotmetrics, not wired | `nuclear_signal_containment` | segmentation | high |  | Fraction of total nuclear signal falling inside any mask |
 | 🚧 In sprotmetrics, not wired | `signal_drop_on_aggregation` | aggregation | low |  | Cells with positive pixels whose aggregated value falls to zero |
 | 🚧 In sprotmetrics, not wired | `silhouette_cell_type` | normalization | high | obs['cell_type'] | Cluster separability of annotated cell types |
@@ -265,7 +272,6 @@ Metric implementations live in [sprotmetrics](https://github.com/theislab/sprotm
 | ⬜ Candidate | [CellSegmentationEvaluator score](https://pypi.org/project/CellSegmentationEvaluator/) | segmentation | high |  | Reference-free segmentation quality combined by PCA (Chen & Murphy 2023); Candidate for sprotmetrics |
 | ⬜ Candidate | [ESQmodel entropy score](https://doi.org/10.1093/bioinformatics/btad783) | segmentation | high | cell-type prior | Bayesian segmentation quality from expression plus cell-type prior (Lee & Roth 2024); Slow: up to 1–2 h per image |
 | ⬜ Candidate | `hpa_localisation_agreement` | marker characterisation | high | HPA localisation priors (external) | Match between observed subcellular pattern and Human Protein Atlas priors |
-| 🔒 Blocked | segmentation_vs_reference (dice, IoU, object F1, split/merge) | segmentation | high | reference segmentation masks | Direct agreement with reference masks; sprotmetrics has segmentation_agreement; needs datasets with ground-truth masks (TissueNet, Aleynick) |
 
 ### not adapted
 

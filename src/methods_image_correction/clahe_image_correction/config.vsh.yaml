@@ -1,0 +1,78 @@
+__merge__: /src/api/comp_method_image_correction.yaml
+
+name: clahe_image_correction
+label: "CLAHE image correction"
+summary: "Per-channel contrast limited adaptive histogram equalization (CLAHE) of the raw image"
+description: |
+  Local contrast normalization for multiplexed spatial proteomics images.
+  For each channel, the method:
+  - clips negative values to zero and scales the channel to [0, 1] by its
+    `--clahe_upper_percentile` intensity, clipping brighter pixels, so that a few
+    saturated pixels do not compress the dynamic range
+  - applies CLAHE (`skimage.exposure.equalize_adapthist`), which equalizes the
+    histogram in local tiles with a clip limit on contrast amplification
+
+  `--rescale_max` is ignored: `equalize_adapthist` already stretches every
+  non-empty channel to [0, 1], so its maximum is 1.
+
+  There is no background subtraction and `--background_percentile` is ignored, so this
+  method differs from `no_image_correction` by CLAHE alone. `equalize_adapthist`
+  stretches each channel to its full range, which removes a constant offset anyway.
+
+  The output lies in [0, 1] per channel. CLAHE is a non-linear, spatially varying
+  transform: it evens out marker brightness across the image, which can help
+  segmentation, but aggregated intensities are no longer proportional to the raw
+  signal. The benchmark measures that trade-off.
+
+references:
+  doi: "10.1016/S0734-189X(87)80186-X"
+links:
+  repository: "https://github.com/scikit-image/scikit-image"
+  documentation: "https://scikit-image.org/docs/stable/api/skimage.exposure.html#skimage.exposure.equalize_adapthist"
+
+arguments:
+  - name: --clahe_kernel_size
+    type: integer
+    direction: input
+    required: false
+    description: CLAHE tile size in pixels. If unset, 1/8 of the image size along each axis.
+  - name: --clahe_clip_limit
+    type: double
+    direction: input
+    required: false
+    default: 0.01
+    description: CLAHE clip limit in [0, 1]. Higher values give more contrast.
+  - name: --clahe_nbins
+    type: integer
+    direction: input
+    required: false
+    default: 256
+    description: Number of histogram bins used by CLAHE.
+  - name: --clahe_upper_percentile
+    type: double
+    direction: input
+    required: false
+    default: 99.9
+    description: Percentile of the channel intensity mapped to 1 before CLAHE. Brighter pixels are clipped. Use 100 to scale by the maximum.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/spatialdata_io.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    __merge__: /src/base/setup_spatialdata_partial.yaml
+    setup:
+      - type: python
+        pypi:
+          - "numpy"
+          - "pandas"
+          - "xarray"
+          - "scikit-image"
+  - type: native
+
+runners:
+  - type: executable
+  - type: nextflow

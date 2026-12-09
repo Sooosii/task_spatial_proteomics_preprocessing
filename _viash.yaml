@@ -54,16 +54,14 @@ references:
 
 info:
   image: thumbnail.svg
-  # No `test_resources` entry yet. Test resources are stored in LaminDB (the
-  # instance in .lamin/current_instance), one collection per dataset, made by
-  # scripts/create_test_resources/exemplar_001.py. Until the collection is
-  # stored, the component tests build their own synthetic fixtures
-  # (src/testing/isp_fixtures.py). Pin the collection version the script prints:
-  #
-  #   test_resources:
-  #     - path: lamin://openproblems-bio/openproblems-staging/collection/<uid>
-  #       dest: resources_test/task_spatial_proteomics_preprocessing/exemplar_001
-  #       strip_prefix: resources_test/task_spatial_proteomics_preprocessing/exemplar_001/
+  # Test resources are stored in LaminDB (the instance in .lamin/current_instance),
+  # one collection per dataset, made by scripts/create_test_resources/<dataset>.py.
+  # Each script prints the new collection version; pin it here.
+  # scripts/sync_resources.sh downloads them, without a Lamin login.
+  test_resources:
+    - path: lamin://openproblems-bio/openproblems-staging/collection/A6TUSDOHUtWUcMgC0000
+      dest: resources_test/task_spatial_proteomics_preprocessing/exemplar_001
+      strip_prefix: resources_test/task_spatial_proteomics_preprocessing/exemplar_001/
 
 authors:
   - name: Julius Stein

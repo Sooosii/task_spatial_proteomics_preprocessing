@@ -1,5 +1,3 @@
-import json
-
 import numpy as np
 from skimage.filters import threshold_otsu
 from skimage.measure import label
@@ -25,8 +23,6 @@ def run(par: dict):
     threshold_method = par.get("threshold_method") or "quantile"
     threshold_quantile = float(par.get("threshold_quantile", 0.90))
     min_area = int(par.get("min_area", 30))
-    output_labels = par["output_labels"]
-    output_metadata = par.get("output_metadata")
 
     # Selects the nuclear channel by marker name when --nuclear_markers is set,
     # and by --nuclei_channel otherwise.
@@ -42,26 +38,21 @@ def run(par: dict):
     # label() on a boolean mask always numbers objects 1..n without gaps.
     labels = label(mask).astype(np.int32)
 
-    np.save(output_labels, labels)
-
-    if output_metadata:
-        n_objects = int(labels.max())
-        with open(output_metadata, "w") as f:
-            json.dump(
-                {
-                    "method": "basic_threshold_segmentation",
-                    "nuclei_channel": nuclei_channel,
-                    "input_channels": channel_info,
-                    "threshold_method": str(threshold_method).lower(),
-                    "threshold_quantile": threshold_quantile,
-                    "threshold_value": thr,
-                    "min_area": min_area,
-                    "n_objects": n_objects,
-                    "labels_shape": list(labels.shape),
-                },
-                f,
-                indent=2,
-            )
+    # The objects are nuclei, so they double as the nucleus mask.
+    write_outputs(
+        par,
+        labels,
+        "basic_threshold_segmentation",
+        {
+            "nuclei_channel": nuclei_channel,
+            "threshold_method": str(threshold_method).lower(),
+            "threshold_quantile": threshold_quantile,
+            "threshold_value": thr,
+            "min_area": min_area,
+        },
+        channel_info,
+        nuclei=labels,
+    )
 
 
 ## VIASH START
@@ -82,7 +73,7 @@ meta = {"name": "basic_threshold_segmentation", "resources_dir": "src/utils"}
 import sys  # noqa: E402
 
 sys.path.append(meta["resources_dir"])
-from segmentation_utils import load_image_and_channels, remove_small_objects  # noqa: E402
+from segmentation_utils import load_image_and_channels, remove_small_objects, write_outputs  # noqa: E402
 
 if __name__ == "__main__":
     run(par)

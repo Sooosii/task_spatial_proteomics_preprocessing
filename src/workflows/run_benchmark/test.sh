@@ -70,6 +70,9 @@ add_opt() {
 add_opt IMAGE_KEY                --image_key
 add_opt LABELS_KEY               --labels_key
 add_opt NUCLEAR_MARKERS          --nuclear_markers
+add_opt SEGMENTATION_NUCLEAR_MARKERS --segmentation_nuclear_markers
+add_opt MEMBRANE_MARKERS         --membrane_markers
+add_opt PIXEL_SIZE_UM            --pixel_size_um
 add_opt EXCLUSIVE_PAIRS          --exclusive_pairs
 add_opt DILATION_ITERATIONS      --dilation_iterations
 add_opt METHOD_PARAMETERS_YAML   --method_parameters_yaml

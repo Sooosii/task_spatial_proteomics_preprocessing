@@ -195,16 +195,105 @@ def finalize_labels(labels) -> np.ndarray:
     return labels.astype(np.int32)
 
 
-def write_outputs(par, labels, method: str, params: dict, channel_info=None):
-    """Save the label image and, if requested, the metadata JSON."""
-    np.save(par["output_labels"], labels)
+def pixel_size_um(par):
+    """`--pixel_size_um` as a positive float, or None when it was not given."""
+    value = par.get("pixel_size_um")
+    if _is_unset(value):
+        return None
+    value = float(value)
+    if not np.isfinite(value) or value <= 0:
+        raise ValueError(f"--pixel_size_um must be a positive number, got {value}.")
+    return value
+
+
+def um_to_px(value_um: float, pixel_size: float) -> float:
+    """A physical length in µm as a number of pixels."""
+    return float(value_um) / float(pixel_size)
+
+
+def resolve_diameter(par, whole_cells: bool, fallback_px: float = 30.0) -> tuple[float, dict]:
+    """Expected object diameter in pixels for the Cellpose methods, and how it was chosen.
+
+    In order: an explicit `--diameter` in pixels; else `--cell_diameter_um`
+    (whole-cell masks, i.e. a membrane channel is used) or
+    `--nucleus_diameter_um` (nuclear masks) converted with `--pixel_size_um`;
+    else `fallback_px`, the pixel default these components always had.
+    `--diameter 0` is passed through, meaning "let the model decide".
+    """
+    if not _is_unset(par.get("diameter")):
+        return float(par["diameter"]), {"diameter_source": "diameter"}
+    key = "cell_diameter_um" if whole_cells else "nucleus_diameter_um"
+    pixel_size = pixel_size_um(par)
+    if pixel_size is not None and not _is_unset(par.get(key)):
+        diameter_um = float(par[key])
+        if not np.isfinite(diameter_um) or diameter_um <= 0:
+            raise ValueError(f"--{key} must be a positive number, got {diameter_um}.")
+        return um_to_px(diameter_um, pixel_size), {"diameter_source": key, key: diameter_um}
+    return float(fallback_px), {"diameter_source": "pixel default"}
+
+
+def expand_nuclei(nuclei: np.ndarray, expansion_um: float, pixel_size) -> tuple[np.ndarray, float]:
+    """Grow nuclear masks by `expansion_um` without merging them; returns (cells, pixels)."""
+    from skimage.segmentation import expand_labels
+
+    if pixel_size is None:
+        raise ValueError(
+            "--expansion_um needs --pixel_size_um to convert the distance to pixels; "
+            "the dataset's state.yaml provides it as pixel_size_um."
+        )
+    distance_px = um_to_px(expansion_um, pixel_size)
+    return expand_labels(nuclei, distance=distance_px).astype(np.int32), distance_px
+
+
+def write_outputs(par, labels, method: str, params: dict, channel_info=None, *, nuclei=None, objects=None):
+    """Save the masks and, if requested, the metadata JSON.
+
+    `labels` is what the method segmented. `nuclei` is its nucleus mask with
+    the same ids, or None when the method does not know where the nuclei are:
+    a nuclear-only method passes its labels for both. `--expansion_um` grows
+    such nuclei into the cells that go to `--output_labels`; a method whose
+    labels already differ from its nuclei, or that has none, refuses it, since
+    growing whole cells further is not what the argument means. `objects`
+    overrides the description of `labels` recorded in the metadata.
+    """
+    expansion_um = float(par.get("expansion_um") or 0)
+    if not np.isfinite(expansion_um) or expansion_um < 0:
+        raise ValueError(f"--expansion_um must be a non-negative number, got {expansion_um}.")
+    pixel_size = pixel_size_um(par)
+
+    nuclear_only = nuclei is not None and nuclei is labels
+    objects = objects or ("nuclei" if nuclear_only else "cells")
+    cells, expansion_px = labels, 0.0
+    if expansion_um > 0:
+        if not nuclear_only:
+            what = (
+                "has already expanded its nuclei; set its own expansion to 0 to use --expansion_um"
+                if objects == "expanded nuclei"
+                else "returned whole cells with these arguments; leave --expansion_um at 0 for it"
+            )
+            raise ValueError(f"--expansion_um grows nuclear masks, but {method} {what}.")
+        cells, expansion_px = expand_nuclei(nuclei, expansion_um, pixel_size)
+        objects = "expanded nuclei"
+
+    np.save(par["output_labels"], cells)
+
+    # Viash fails a run whose requested output file is missing, so a method
+    # without nuclei writes an all-zero mask: "no nucleus known anywhere".
+    # The metadata says which case it is.
+    if not _is_unset(par.get("output_nucleus_labels")):
+        np.save(par["output_nucleus_labels"], nuclei if nuclei is not None else np.zeros_like(cells))
 
     if not _is_unset(par.get("output_metadata")):
         metadata = {"method": method, **params}
         if channel_info is not None:
             metadata["input_channels"] = channel_info
-        metadata["n_objects"] = int(labels.max())
-        metadata["labels_shape"] = list(labels.shape)
+        metadata["objects"] = objects
+        metadata["pixel_size_um"] = pixel_size
+        metadata["expansion_um"] = expansion_um
+        metadata["expansion_px"] = expansion_px
+        metadata["has_nucleus_labels"] = nuclei is not None
+        metadata["n_objects"] = int(cells.max())
+        metadata["labels_shape"] = list(cells.shape)
         with open(par["output_metadata"], "w") as f:
             json.dump(metadata, f, indent=2, default=_json_default)
 

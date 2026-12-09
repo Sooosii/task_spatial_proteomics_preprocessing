@@ -91,6 +91,8 @@ def run(par: dict):
     write_outputs(
         par, labels, "stardist_segmentation",
         {"model": par.get("model") or "2D_versatile_fluo", **used}, channel_info,
+        # StarDist segments nuclei, so the labels are also the nucleus mask.
+        nuclei=labels,
     )
 
 
