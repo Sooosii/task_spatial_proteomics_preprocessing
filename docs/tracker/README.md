@@ -123,7 +123,7 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 
 | Status | Method | Priority | Source | Owner | Notes |
 |---|---|---|---|---|---|
 | 🚧 In progress | [arcsinh cofactor variants](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/17) | T1 | to write | @Sooosii | Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets |
-| 🚧 In progress | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | to write | @Sooosii | Per marker per image; optional double z-score; PR #6: per marker across all cells of the input; zscore (raw) and log_zscore (log1p) |
+| ✅ Done | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | to write | @Sooosii | Per marker per image; optional double z-score; PR #6: per marker across all cells of the input; zscore (raw) and log_zscore (log1p) |
 | ⬜ To do | ComBat | T1 | copy from openproblems: `task_cyto_batch_integration combat` |  | Multi-slide only |
 | ⬜ To do | [cyCombine](https://doi.org/10.1038/s41467-022-29383-5) | T1 | copy from openproblems: `task_cyto_batch_integration cycombine` |  | SOM clusters then ComBat; multi-slide |
 | ⬜ To do | flowVS cofactor selection | T1 | to write |  | Per-channel cofactor by Bartlett's statistic |
