@@ -595,11 +595,12 @@ methods:
 - id: arcsinh-cofactor-variants
   stage: normalization
   name: arcsinh cofactor variants
-  status: todo
+  status: in_progress
   priority: T1
   source: new
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/17
   detail: Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets
-  owner: null
+  owner: Sooosii
 - id: flowvs-cofactor-selection
   stage: normalization
   name: flowVS cofactor selection
@@ -611,28 +612,43 @@ methods:
 - id: z-score
   stage: normalization
   name: z-score
-  status: todo
+  status: done
   priority: T1
   source: new
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6
   detail: Per marker per image; optional double z-score
-  owner: null
+  note: "PR #6: per marker across all cells of the input; zscore (raw) and log_zscore (log1p)"
+  owner: Sooosii
+- id: clr
+  stage: normalization
+  name: CLR
+  status: done
+  priority: T1
+  source: repo
+  from: methods_proteomics_normalization/clr_normalization
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2
+  detail: Per-cell centred log-ratio of raw intensities
+  owner: Sooosii
 - id: 99th-percentile-clip-min-max
   stage: normalization
   name: 99th percentile clip + min-max
-  status: todo
+  status: done
   priority: T1
-  source: new
+  source: repo
+  from: methods_proteomics_normalization/clip99_minmax_normalization
+  link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/13
   detail: IMC/SPACEc default
-  owner: null
+  owner: Sooosii
 - id: normalize-by-area
   stage: normalization
   name: Normalize by area
-  status: todo
+  status: skipped
   priority: T1
   source: copy
   from: task_ist_preprocessing normalize_by_volume
   detail: Divide by area scaled to median
-  owner: null
+  note: "Not distinct here (#16): with mean/median aggregation it is log1p of a globally rescaled mean, and on a sum it reproduces the mean, which the aggregation axis already covers"
+  owner: Sooosii
 - id: uniform
   stage: normalization
   name: UniFORM
@@ -933,12 +949,14 @@ metrics:
   judges: normalization
   direction: low
   what: CV of per-cell total intensity after normalization
+  note: 'Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods'
 - id: total_cv_ratio_norm_over_raw
   component: normalization_diagnostics
   status: wired
   judges: normalization
   direction: low
   what: Compression of total-intensity spread achieved
+  note: 'Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods'
 - id: median_raw_total_intensity
   component: normalization_diagnostics
   status: wired
@@ -963,14 +981,14 @@ metrics:
   judges: normalization
   direction: high
   what: Preservation of within-cell marker ranks
-  note: 'Always 1.0: every implemented normalization is monotonic per cell'
+  note: 'Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them'
 - id: mean_cell_marker_rank_correlation
   component: normalization_diagnostics
   status: wired
   judges: normalization
   direction: high
   what: Preservation of within-cell marker ranks
-  note: 'Always 1.0: every implemented normalization is monotonic per cell'
+  note: 'Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them'
 - id: silhouette_cell_type
   component: sprotmetrics, unwired
   status: available

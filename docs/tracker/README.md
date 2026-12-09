@@ -18,7 +18,7 @@ To change anything, edit [`tracker.yaml`](tracker.yaml) in a pull request and ru
 | [Controls](#controls) | `██████████░░░░░░░░░░` | 2 | 0 | 2 | 0 |
 | [Aggregation](#aggregation) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
 | [Quality control](#quality-control) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
-| [Normalization](#normalization) | `████░░░░░░░░░░░░░░░░` | 3 | 0 | 13 | 2 |
+| [Normalization](#normalization) | `██████▒▒░░░░░░░░░░░░` | 5 | 2 | 9 | 3 |
 
 Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 wired into the workflow, 7 available in sprotmetrics but not wired ([details](#metrics)).
 
@@ -122,22 +122,23 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 
 
 | Status | Method | Priority | Source | Owner | Notes |
 |---|---|---|---|---|---|
-| ⬜ To do | 99th percentile clip + min-max | T1 | to write |  | IMC/SPACEc default |
-| ⬜ To do | arcsinh cofactor variants | T1 | to write |  | Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets |
+| 🚧 In progress | [arcsinh cofactor variants](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/17) | T1 | to write | @Sooosii | Cofactor 1 (IMC/MIBI), ~150 fluorescence; parameter sets |
+| ✅ Done | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | to write | @Sooosii | Per marker per image; optional double z-score; PR #6: per marker across all cells of the input; zscore (raw) and log_zscore (log1p) |
 | ⬜ To do | ComBat | T1 | copy from openproblems: `task_cyto_batch_integration combat` |  | Multi-slide only |
 | ⬜ To do | [cyCombine](https://doi.org/10.1038/s41467-022-29383-5) | T1 | copy from openproblems: `task_cyto_batch_integration cycombine` |  | SOM clusters then ComBat; multi-slide |
 | ⬜ To do | flowVS cofactor selection | T1 | to write |  | Per-channel cofactor by Bartlett's statistic |
-| ⬜ To do | Normalize by area | T1 | copy from openproblems: `task_ist_preprocessing normalize_by_volume` |  | Divide by area scaled to median |
 | ⬜ To do | [UniFORM](https://doi.org/10.1101/2024.12.06.626879) | T1 | to write: `GitHub kunlunW/UniFORM` |  | Histogram landmark registration across slides |
-| ⬜ To do | z-score | T1 | to write |  | Per marker per image; optional double z-score |
 | ⬜ To do | fastMNN | T2 | to write: `R batchelor` |  | MNN batch correction from the IMC protocol |
 | ⬜ To do | [GammaGateR](https://doi.org/10.1093/bioinformatics/btae356) | T2 | to write: `R` |  | Positivity probabilities per slide and channel |
 | ⬜ To do | Harmony | T2 | copy from openproblems: `task_cyto_batch_integration harmonypy` |  | Embedding-level batch correction |
 | ⬜ To do | limma / GaussNorm / RPCA | T2 | copy from openproblems: `task_cyto_batch_integration` |  | Already wrapped batch methods |
 | ⬜ To do | Rank / quantile | T2 | to write |  | Baseline |
+| ✅ Done | [99th percentile clip + min-max](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/13) | T1 | written here: `methods_proteomics_normalization/clip99_minmax_normalization` | @Sooosii | IMC/SPACEc default |
+| ✅ Done | [CLR](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2) | T1 | written here: `methods_proteomics_normalization/clr_normalization` | @Sooosii | Per-cell centred log-ratio of raw intensities |
 | ✅ Done | arcsinh |  | written here: `methods_proteomics_normalization/arcsinh_normalization` |  | Single cofactor |
 | ✅ Done | No normalization |  | written here: `methods_proteomics_normalization/no_normalization` |  |  |
 | ✅ Done | Total + log1p |  | written here: `methods_proteomics_normalization/total_log1p_normalization` |  |  |
+| ⛔ Skipped | Normalize by area | T1 | copy from openproblems: `task_ist_preprocessing normalize_by_volume` | @Sooosii | Divide by area scaled to median; Not distinct here (#16): with mean/median aggregation it is log1p of a globally rescaled mean, and on a sum it reproduces the mean, which the aggregation axis already covers |
 | ⛔ Skipped | CytoNorm |  | copy from openproblems: `task_cyto_batch_integration cytonorm` |  | Needs control samples per batch |
 | ⛔ Skipped | mxnorm |  | to write |  | R only; UniFORM covers it |
 
@@ -204,14 +205,14 @@ Metric implementations live in [sprotmetrics](https://github.com/theislab/sprotm
 
 | Status | Metric | Judges | Direction | Needs | What it measures |
 |---|---|---|---|---|---|
-| ✅ Wired | `mean_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0: every implemented normalization is monotonic per cell |
-| ✅ Wired | `median_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0: every implemented normalization is monotonic per cell |
+| ✅ Wired | `mean_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them |
+| ✅ Wired | `median_cell_marker_rank_correlation` | normalization | high |  | Preservation of within-cell marker ranks; Always 1.0 for per-cell monotonic methods (total-log1p, arcsinh, CLR). Per-marker methods (clip99 + min-max, z-score) reorder markers within a cell, so it drops below 1 for them |
 | ✅ Wired | `median_marker_variance_ratio_norm_over_raw` | normalization | none |  | Per-marker variance change under normalization |
 | ✅ Wired | `median_normalized_total_intensity` | normalization | none |  | Median normalized per-cell total |
 | ✅ Wired | `median_raw_total_intensity` | normalization | none |  | Median raw per-cell total |
-| ✅ Wired | `normalized_total_cv` | normalization | low |  | CV of per-cell total intensity after normalization |
+| ✅ Wired | `normalized_total_cv` | normalization | low |  | CV of per-cell total intensity after normalization; Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods |
 | ✅ Wired | `raw_total_cv` | normalization | none |  | CV of per-cell total intensity before normalization |
-| ✅ Wired | `total_cv_ratio_norm_over_raw` | normalization | low |  | Compression of total-intensity spread achieved |
+| ✅ Wired | `total_cv_ratio_norm_over_raw` | normalization | low |  | Compression of total-intensity spread achieved; Assumes a per-cell normalization. Per-marker methods (z-score, log z-score) centre each marker at 0, so per-cell totals sit near 0 and the CV explodes (about 1e12 on the test fixture); not comparable across those methods |
 
 ### segmentation_agreement
 
