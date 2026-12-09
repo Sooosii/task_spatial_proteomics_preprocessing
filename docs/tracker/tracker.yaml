@@ -614,10 +614,11 @@ methods:
   name: z-score
   status: done
   priority: T1
-  source: new
+  source: repo
+  from: methods_proteomics_normalization/zscore_normalization, log_zscore_normalization
   link: https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6
   detail: Per marker per image; optional double z-score
-  note: "PR #6: per marker across all cells of the input; zscore (raw) and log_zscore (log1p)"
+  note: "Per marker across all cells of the input, not per image; raw (zscore) and log1p (log_zscore)"
   owner: Sooosii
 - id: clr
   stage: normalization
