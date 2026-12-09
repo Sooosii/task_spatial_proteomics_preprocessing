@@ -16,14 +16,6 @@ carried across.
 * Six metric families in `metrics_proteomics`, wrapping
   [`sprotmetrics`](https://github.com/theislab/sprotmetrics) `0.1.0`.
 
-### New methods
-
-* arcsinh cofactor variants: `scripts/run_benchmark/parameter_sets/arcsinh_cofactors.yaml`
-  sweeps `arcsinh_normalization`'s cofactor over 1 (IMC and MIBI counts) and
-  150 (fluorescence) through `--method_parameters_yaml`, next to the default 5
-  in the baseline chain. No new component; the default run is unchanged. The
-  shared normalization test also runs arcsinh at cofactors 1 and 150.
-
 ### Segmentation methods ported from task_ist_preprocessing
 
 * Five segmentation components adapted from
@@ -67,6 +59,18 @@ carried across.
 * `run_benchmark` runs all seven image-derived segmenters by default. It
   forwards the marker sidecar to segmentation and takes new
   `--segmentation_nuclear_markers` and `--membrane_markers` arguments.
+
+### New methods
+
+* `methods_proteomics_normalization/clr_normalization`: per-cell centred
+  log-ratio, `log1p(x / exp(mean(log1p(x))))`, as in Seurat's CLR for
+  antibody-derived tags. Part of `run_benchmark`'s default
+  `--normalization_methods`, and covered by the shared normalization test.
+* arcsinh cofactor variants: `scripts/run_benchmark/parameter_sets/arcsinh_cofactors.yaml`
+  sweeps `arcsinh_normalization`'s cofactor over 1 (IMC and MIBI counts) and
+  150 (fluorescence) through `--method_parameters_yaml`, next to the default 5
+  in the baseline chain. No new component; the default run is unchanged. The
+  shared normalization test also runs arcsinh at cofactors 1 and 150.
 
 ### Conformance to the OpenProblems structure
 
